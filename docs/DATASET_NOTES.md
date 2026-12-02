@@ -21,6 +21,11 @@ the checks at the end show how to verify the most important points.
   repositories). `wt_media` is empty.
 - `person_comparisons` is not a WebTrees table. It was added later and holds 29,980 pairs of
   people from different trees with the same name, each with the facts they agree on.
+- `person_comparisons0` and `person_comparisons1` are older copies of it with the same
+  columns (neither is a WebTrees table). `person_comparisons1` (29,980 pairs) has the same
+  pairs and values; only `comparison_date` differs. `person_comparisons0` is a partial
+  set of 18,964 of those pairs; one of them differs in its descendants criterion. Use
+  `person_comparisons`, the latest.
 - xrefs (`@I123@`) are only unique **within** a tree; always key people by
   `(tree id, xref)`.
 - The dump also contains WebTrees user and session tables: never publish it.
