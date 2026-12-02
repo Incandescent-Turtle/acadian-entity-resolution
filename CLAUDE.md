@@ -17,7 +17,8 @@ See `docs/RESEARCH_DESIGN.md` for the full design and `docs/ARCHITECTURE.md` for
 - **Real data is available offline.** `../data/parquet/` is a Parquet export of the WebTrees
   tables (`wt_*.parquet` + `manifeste.json`). `acadian-er snapshot` turns it into a `Personne`
   snapshot (`data/snapshots/webtrees/`, ~140k people) with the library loaders; a live MariaDB
-  (`data.database: mariadb`, `.env`) goes through the same loaders. Development and tests still
+  (`data.database: mariadb`, `.env`) goes through the same loaders. If `../data/parquet/` is
+  missing, make it from the SQL dump: README, "Getting the real data". Development and tests still
   use the synthetic generator (`genealogie_acadienne.commun.synthetique`).
 - Scaffold only: no tuning, no real training runs. Sensible defaults.
 - **Moving to the real data: start from `docs/REAL_DATA_PLAN.md`.** The real data was audited
