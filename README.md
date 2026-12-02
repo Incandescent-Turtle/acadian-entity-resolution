@@ -13,7 +13,7 @@ family trees). CISC 451 course project (Queen's University).
   records alone, and is the evidence it cites really in its context?
 
 Status: a working, tested scaffold. The real data is available as an offline Parquet
-export of the WebTrees tables (`../data/parquet/`); experiments have only run on synthetic
+export of the WebTrees tables (`../data/parquet/`, [made from the SQL dump](#getting-the-real-data)); experiments have only run on synthetic
 data so far, and nothing has been tuned.
 
 ## Setup
@@ -30,13 +30,59 @@ uv run pytest                              # CPU only, under a minute
 
 Prefix commands with `uv run` (or activate `.venv`).
 
-To develop against a local checkout of the library instead of the pinned commit:
-`uv add --editable ../genealogie-acadienne`. Don't commit that change: push the library
+`uv sync` fetches the library itself, so a local checkout is not needed to run anything.
+To develop against a local checkout instead of the pinned commit (it must be on the
+`package-module` branch): `uv add --editable ../genealogie-acadienne`. Don't commit that change: push the library
 and bump the pinned commit instead.
 
 The real data is read from the Parquet export in `../data/parquet/` (`data.parquet_dir`).
 To read a live WebTrees MariaDB instead, set `data.database: mariadb`, copy `.env.example`
 to `.env` and fill in the `DB_*` values. LLM API keys go in `.env` too.
+
+## Getting the real data
+
+The data is not in git. You need the database dump, `webtree-testing.sql.zip` (36 MB; ask
+the project author). It lives in a `data/` folder **next to** this repository:
+
+```text
+parent/
+├── acadian-entity-resolution/     this repo
+│   └── data/snapshots/webtrees/   step 3: Personne snapshot (gitignored)
+└── data/
+    ├── webtree-testing.sql.zip    what you were given
+    ├── dump/webtree-testing.sql   step 1: extracted dump (~300 MB)
+    ├── .mariadb/                  step 2: portable MariaDB (~1.2 GB cache)
+    └── parquet/                   step 2: one Parquet file per table + manifeste.json
+```
+
+From the repository root, after `uv sync`:
+
+```bash
+# 1) extract the dump
+unzip ../data/webtree-testing.sql.zip -d ../data/dump
+
+# 2) SQL dump -> Parquet (about 2 min the first time, including the MariaDB download)
+uv run genealogie-export-sql ../data/dump/webtree-testing.sql ../data/parquet --cache ../data/.mariadb
+
+# 3) Parquet -> Personne snapshot, which the experiments read
+uv run acadian-er snapshot --config configs/rq1_webtrees.yaml
+
+# 4) optional check (about 1 min): the report goes to results/audit/audit.md
+uv run python scripts/audit_real_data.py --config configs/rq1_webtrees.yaml
+```
+
+- **No MariaDB install, Docker or admin rights are needed.** `genealogie-export-sql` (from
+  the library) uses a MariaDB on the `PATH` if there is one, and otherwise downloads the
+  official portable build (Linux x86_64 or Windows x64) and checks its SHA-256. It imports
+  the dump into a temporary local-only server, exports the tables, then removes that
+  database. On other platforms, install MariaDB or pass `--mariadb <folder>`.
+- WebTrees user, session, log and settings tables are not exported. The `.sql` and `.zip`
+  still contain them, so don't share those.
+- `../data/.mariadb/` can be deleted afterwards; it is downloaded again if needed.
+- To redo the export from a newer dump, add `--ecraser` to step 2, then rerun step 3.
+- Expected result for the November 2026 dump (`sha256sum` starts `e050c18a6d4b8a90`):
+  16 tables, 149,553 rows in `wt_individuals`, and a snapshot of 140,045 people in 65 trees.
+- On Windows, extract the zip with Explorer or `Expand-Archive`; the other commands are the same.
 
 ## Quickstart (synthetic data)
 
@@ -51,6 +97,8 @@ cat results/dev_synthetic/rq2/report.md
 model on first use. Remove `sentence_transformer` from `rq1.methods` to skip it.
 
 ## With the real data
+
+First [get the real data](#getting-the-real-data) (the `snapshot` line below is its step 3).
 
 ```bash
 acadian-er snapshot --config configs/rq1_webtrees.yaml        # tables -> data/snapshots/webtrees/

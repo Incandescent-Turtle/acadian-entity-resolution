@@ -17,6 +17,9 @@ YAML file and `seed`. Outputs go to `results/<name>/`, and every output folder g
 
 ## 0. Data
 
+The Parquet export has to be made from the SQL dump first: see
+[Getting the real data](../README.md#getting-the-real-data) in the README.
+
 ```bash
 # real data: WebTrees tables (data.database) -> Personne snapshot
 acadian-er snapshot --config configs/rq1_webtrees.yaml      # -> data/snapshots/webtrees/
