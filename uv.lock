@@ -52,7 +52,7 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "abydos", specifier = ">=0.5.0" },
-    { name = "genealogie-acadienne", git = "https://github.com/Incandescent-Turtle/genealogie-acadienne.git?rev=3a3fb31718ad599f1de82f6956dbe92a15f5e84b" },
+    { name = "genealogie-acadienne", git = "https://github.com/Incandescent-Turtle/genealogie-acadienne.git?rev=1836c3db777362f26a3140ca685a6fb1706b0c65" },
     { name = "httpx", specifier = ">=0.27" },
     { name = "numpy", specifier = ">=2.1" },
     { name = "pandas", specifier = ">=2.2" },
@@ -511,7 +511,7 @@ wheels = [
 [[package]]
 name = "genealogie-acadienne"
 version = "0.1.0"
-source = { git = "https://github.com/Incandescent-Turtle/genealogie-acadienne.git?rev=3a3fb31718ad599f1de82f6956dbe92a15f5e84b#3a3fb31718ad599f1de82f6956dbe92a15f5e84b" }
+source = { git = "https://github.com/Incandescent-Turtle/genealogie-acadienne.git?rev=1836c3db777362f26a3140ca685a6fb1706b0c65#1836c3db777362f26a3140ca685a6fb1706b0c65" }
 dependencies = [
     { name = "pandas" },
     { name = "pyarrow" },
