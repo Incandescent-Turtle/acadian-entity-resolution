@@ -34,8 +34,8 @@ uv run python scripts/audit_real_data.py --config configs/rq1_webtrees.yaml   # 
    *given name* ("Tim Comeau" for "Timothée COMEAU dit Tim"). Proposed: rename the
    perturbation to "dit nickname used as given name" and add a surname-dit variant only
    when the alias really is a surname. This changes the research design (RESEARCH_DESIGN.md
-   tier table). **Decided (2026-12-14): yes, redefine tier 1 this way. Not implemented yet
-   (Step 3.1); the RQ1 benchmark must be rebuilt after it.**
+   tier table). **Decided and implemented (2026-12-14, Step 3.1); the RQ1 benchmark must
+   be rebuilt.**
    - The user's intent for dits (2026-11-26): a dit is an aka, and a person may be known
      **only** by their dit name in another tree, sometimes with no proper given name at all.
      The surname reading came from the library's assumption (classic Acadian surname dits),
@@ -76,7 +76,13 @@ uv run python scripts/audit_real_data.py --config configs/rq1_webtrees.yaml   # 
    max 2,033) and the share of people with no candidate (19%).
 
 ## Step 3 — project changes
-1. `benchmark/tiers.py`: tier 1 as decided in 1.2. Also report how often each tier-1
+1. **Done (2026-12-14, branch `feat/tier1-dit-given-name`).** `benchmark/tiers.py`: tier 1
+   as decided in 1.2. A dit is read as a given name when it is a known given-name form or
+   a form of the person's own given name (3+ letters it starts with: "Zeph" for
+   "Zéphirin"); otherwise as a surname. On the real snapshot: 10,045 dits as given names,
+   4,632 as surnames (heuristic: nicknames missing from the variant table fall in the
+   surname group). The dit now comes before "dropped first given name". **Still to do:**
+   rebuild the RQ1 benchmark, and report how often each tier-1
    variant fires: only about 40% of people have two given names, so "dropped first given
    name" cannot apply to most anchors.
 2. Features (`graph/features.py`): set `year_center` near the real median (about 1850–1900

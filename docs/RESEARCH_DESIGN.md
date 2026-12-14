@@ -25,7 +25,7 @@ to each clone:
 | Tier | Perturbation | What it tests |
 | --- | --- | --- |
 | t0_clean | none (control) | upper bound; sanity check for every method |
-| t1_name | dropped first given name; else the dit name used as the surname; else a given-name variant (Marie → Mary) | name variation |
+| t1_name | the dit name as another tree records it: as the given name ("Timothée COMEAU dit Tim" → "Tim Comeau") when it is a known given-name form or a form of the person's own given name, otherwise as the surname ("dit Laverdure"); without a dit, the first given name dropped; else a given-name variant (Marie → Mary). On the real snapshot, 68% of dits are read as given names. | name variation |
 | t2_dates | each of the anchor's dates removed (p = 0.5) or shifted by 1–5 years; marriage date removed | missing or wrong attributes |
 | t3_parent_names | the anchor's parents' names blanked | neighbourhood present but unnamed |
 | t4_neighbourhood | most relatives dropped (25% kept) | little graph to use |

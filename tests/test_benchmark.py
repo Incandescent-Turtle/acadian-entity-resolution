@@ -83,3 +83,27 @@ def test_depth_two_clones_stay_consistent(population, tiny_cfg):
     for p in deep.people:
         for x in p.parents + p.enfants + p.conjoints:
             assert (p.tree_id, x["person_id"]) in by_key
+
+
+def _person(full, given, surname):
+    from genealogie_acadienne import Personne, normaliser
+    return Personne(tree_id=1, person_id="I1", nom_complet=full, nom_norm=normaliser(full),
+                    sexe="M", faits=[], prenoms=given, nom_famille=surname)
+
+
+@pytest.mark.parametrize("full, given, surname, name, what", [
+    # nickname dit: another tree knows the person only by it
+    ("Zéphirin FOUGERE dit Zeph", "Zéphirin", "FOUGERE", "Zeph FOUGERE", "used as given name"),
+    # dit that is a known given name (Henri group) also becomes the given name
+    ("Anatole FOUGERE dit Harry", "Anatole", "FOUGERE", "Harry FOUGERE", "used as given name"),
+    # dit that is not a given name: classic surname dit
+    ("Anatole FOUGERE dit Bellerive", "Anatole", "FOUGERE", "Anatole Bellerive", "used as surname"),
+    # no dit: fall back to dropping the first given name
+    ("Anatole Zéphirin FOUGERE", "Anatole Zéphirin", "FOUGERE", "Zéphirin FOUGERE", "dropped first"),
+])
+def test_t1_name_dit(full, given, surname, name, what, tiny_cfg):
+    p = _person(full, given, surname)
+    family = {(1, "I1"): p}
+    desc = TIERS["t1_name"](family, (1, "I1"), random.Random(0), tiny_cfg.benchmark)
+    assert what in desc
+    assert p.nom_complet == name

@@ -6,8 +6,10 @@ description of what it changed (stored with the query). Relatives' copies of
 the anchor's name / birth year (`Proche`, `Mariage`) are kept consistent.
 
   t0_clean          unperturbed clone (control: upper bound for every method)
-  t1_name           dropped first given name, else dit name used as surname,
-                    else given-name variant (Marie -> Mary)
+  t1_name           dit name used as the given name ("Timothée COMEAU dit Tim" -> "Tim
+                    Comeau"; as the surname only when the dit is not a given name, e.g.
+                    "dit Laverdure"), else dropped first given name, else given-name
+                    variant (Marie -> Mary)
   t2_dates          anchor's dates removed or shifted by 1..date_shift_max years
   t3_parent_names   anchor's parents' names blanked
   t4_neighbourhood  most relatives dropped (keep_fraction kept)
@@ -21,7 +23,7 @@ from collections.abc import Callable
 
 from genealogie_acadienne import Personne, alias_dit, normaliser
 from genealogie_acadienne.commun.dates import decaler_date
-from genealogie_acadienne.commun.variantes import GROUPES_PRENOMS
+from genealogie_acadienne.commun.variantes import CANONIQUES_PRENOM, GROUPES_PRENOMS
 from genealogie_acadienne.commun.voisinage import Cle, cle, indexer, proches_par_role
 
 from ..config import BenchmarkConfig
@@ -57,21 +59,37 @@ def t0_clean(family: Family, anchor: Cle, rng: random.Random, cfg: BenchmarkConf
     return "none"
 
 
+def _dit_is_given_name(dit: str, given: list[str]) -> bool:
+    """A dit is a given name if it is a known given-name form, one of the person's own given
+    names, or a short form of one (3+ letters it starts with: "Zeph" for "Zéphirin")."""
+    d = normaliser(dit).replace(" ", "")
+    own = {normaliser(x) for x in given}
+    return d in CANONIQUES_PRENOM or any(o.startswith(d) for o in own if len(d) >= 3)
+
+
 def t1_name(family: Family, anchor: Cle, rng: random.Random, cfg: BenchmarkConfig) -> str:
+    """Name as another tree records it.
+
+    A dit is usually the name the person went by, and other trees often record only that
+    name ("Tim Comeau" for "Timothée COMEAU dit Tim"); see docs/REAL_DATA_PLAN.md, Step 1.2.
+    """
     p = family[anchor]
     surname = p.nom_famille or (p.nom_complet.split()[-1] if p.nom_complet else "")
     base = p.nom_complet.split(" dit ")[0].split(" dite ")[0]
     given = p.prenoms.split() if p.prenoms else base.split()[:-1]
+    dits = alias_dit(p.nom_complet)
+    if dits:
+        dit = dits[0].title()
+        if _dit_is_given_name(dit, given):
+            _rename(family, anchor, f"{dit} {surname}", dit, surname)
+            return f"dit name {dit!r} used as given name"
+        g = " ".join(given)
+        _rename(family, anchor, f"{g} {dit}", g, dit)
+        return f"dit name {dit!r} used as surname"
     if len(given) > 1:
         g = " ".join(given[1:])
         _rename(family, anchor, f"{g} {surname}", g, surname)
         return f"dropped first given name {given[0]!r}"
-    dits = alias_dit(p.nom_complet)
-    if dits:
-        dit = dits[0].title()
-        g = " ".join(given)
-        _rename(family, anchor, f"{g} {dit}", g, dit)
-        return f"dit name {dit!r} used as surname"
     for i, name in enumerate(given):
         options = _VARIANTS.get(normaliser(name))
         if options:
