@@ -91,7 +91,7 @@ into the library, a push to `package-module`, and a pin bump here):
 | `src/acadian_er/lib_staging/` | waiting area for library-bound code (empty; see `docs/LIBRARY_STAGING.md`) |
 | `src/acadian_er/graph/` | Personne -> features + typed edges (PyG), k-hop ego batches |
 | `src/acadian_er/benchmark/` | cloning, perturbation tiers, labelled RQ1 queries |
-| `src/acadian_er/baselines/` | exact-name + criteria (old method), TF-IDF, sentence-transformer |
+| `src/acadian_er/baselines/` | exact-name + criteria (old method), phonetic codes, TF-IDF, sentence-transformer |
 | `src/acadian_er/model/` | R-GCN encoder, augmentations, contrastive training |
 | `src/acadian_er/evaluation/` | Recall@K, MRR, report tables |
 | `src/acadian_er/rq2/` | contexts, prompt, LLM backends, parsing, faithfulness, metrics, labels |

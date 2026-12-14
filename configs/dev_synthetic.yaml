@@ -24,7 +24,7 @@ train:
   device: auto
 
 rq1:
-  methods: [exact_name, tfidf, sentence_transformer, rgcn_k0, rgcn_k1, rgcn_k2]
+  methods: [exact_name, soundex, daitch_mokotoff, fonem, double_metaphone, tfidf, sentence_transformer, rgcn_k0, rgcn_k1, rgcn_k2]
   recall_ks: [5, 10]
 
 rq2:

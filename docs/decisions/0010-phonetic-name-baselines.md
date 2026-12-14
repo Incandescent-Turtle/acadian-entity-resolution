@@ -1,0 +1,44 @@
+# 0010 — Phonetic name baselines (Soundex, Daitch-Mokotoff, FONEM, Double Metaphone)
+
+**Context.** WebTrees, the software behind the Centre acadien's site, finds similar names
+with Soundex and Daitch-Mokotoff codes. Our attribute baselines (TF-IDF, sentence
+transformer) read the whole record. A name-code baseline answers RQ1 more directly: how far
+does the person's own name get you, compared with the family structure? It also lets us say
+how well the site's name search works on these (mostly French) names. The literature
+(`report/literature.md`, theme 6) names FONEM, Soundex, Double Metaphone and Beider-Morse.
+
+**Decision.**
+- Four baselines, selectable in `rq1.methods`: `soundex`, `daitch_mokotoff`, `fonem`,
+  `double_metaphone` (`baselines/phonetic.py`). The codes come from `abydos` (GPL-3.0, pure
+  Python; the user approved the dependency). They are computed here from the library's
+  normalised names, never read from the stored `n_soundex_*` columns, because clones and
+  perturbed records have none.
+- Name units follow the library's blocking: the surname and each *dit* alias are surnames
+  (`nom_famille_probable`, `alias_dit`); given names are `tokens_prenoms`. A multi-word
+  surname is encoded as one word (Le Blanc = LeBlanc). Daitch-Mokotoff and Double Metaphone
+  give several codes per word; all are kept as a set.
+- Score = 1 if the two records share at least one surname code, plus the Jaccard overlap of
+  their given-name code sets (0 to 2). A surname match always outranks given names alone.
+  Candidates and ties are as in ADR 0006: the same shared list, seeded tie-breaking. Many
+  candidates tie (the list already shares a surname key), so these baselines are mostly
+  ordered by the given-name overlap and then by the hash.
+- Soundex uses abydos `var="special"`: it reproduces WebTrees' stored codes (H and W
+  separate letters with the same code). See `scripts/phonetic_fidelity.py`.
+- Beider-Morse is not a baseline. It is only an extra encoder in the name-search
+  evaluation (`scripts/name_search_eval.py`).
+
+**Limits.**
+- Phonetic codes compare sounds in one language. They do not link Marie/Maria, Élisabeth/
+  Isabelle, Jacques/James or Guillaume/William; the library's variant table does.
+- Soundex and Daitch-Mokotoff are designed for English and Slavic/Yiddish names. They do not
+  merge Comeau/Comeaux (C500 vs C520), where the French silent final letters matter. FONEM is
+  French but keeps a final T (Boudreau/Boudrot, Doucet/Doucette stay apart in abydos' version).
+- They are attribute-only (ADR 0007): no dates, places or relatives.
+- Real duplicates found by the old method are useless for evaluating name codes: that method
+  only compared identical normalised names (see the evaluation script's notes).
+
+**Consequences.**
+- One extra runtime dependency (`abydos`, GPL-3.0). Check this against how the project is
+  licensed and published.
+- Adding the methods to a config adds seconds, not minutes; no GPU or training.
+- Other methods and their defaults are unchanged.

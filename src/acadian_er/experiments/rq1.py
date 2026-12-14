@@ -14,7 +14,8 @@ import pandas as pd
 
 from genealogie_acadienne.commun.voisinage import Cle, indexer
 
-from ..baselines import EmbeddingRanker, ExactNameCriteriaRanker, SentenceTransformerEncoder, TfidfEncoder
+from ..baselines import (PHONETIC_ENCODERS, EmbeddingRanker, ExactNameCriteriaRanker, PhoneticRanker,
+                         SentenceTransformerEncoder, TfidfEncoder)
 from ..baselines.base import cosine_scores
 from ..benchmark import Benchmark, build_benchmark, load_benchmark, save_benchmark
 from ..config import Config, seed_everything
@@ -74,6 +75,8 @@ def make_ranker(method: str, cfg: Config, people: list, needed: list[Cle],
     index = indexer(people)
     if method == "exact_name":
         return ExactNameCriteriaRanker(index)
+    if method in PHONETIC_ENCODERS:
+        return PhoneticRanker(method, index)
     if method == "tfidf":
         return EmbeddingRanker(TfidfEncoder(), index, needed)
     if method == "sentence_transformer":
