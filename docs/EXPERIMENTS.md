@@ -60,9 +60,29 @@ Run RQ1 with both `rq1_webtrees.yaml` (immediate family cloned, main result) and
 `rq1_webtrees_depth2.yaml` (2-hop neighbourhood cloned, sensitivity analysis) and
 report both (ADR 0009). They share the seed, so they use the same anchors.
 
-Choose methods with `rq1.methods`, from `exact_name`, `tfidf`, `sentence_transformer`
-and `rgcn_k0|1|2`. The sentence-transformer model is downloaded from Hugging Face on
+Choose methods with `rq1.methods`, from `exact_name`, `soundex`, `daitch_mokotoff`, `fonem`,
+`double_metaphone`, `tfidf`, `sentence_transformer` and `rgcn_k0|1|2`. The sentence-transformer model is downloaded from Hugging Face on
 first use.
+
+### Phonetic name codes (ADR 0010)
+
+Two scripts on the real data (the snapshot and `../data/parquet`; each loads the snapshot
+at most once, a few minutes, no GPU). Outputs go to `results/` (gitignored).
+
+```bash
+# do our Soundex / Daitch-Mokotoff codes equal the ones WebTrees stored?
+uv run python scripts/phonetic_fidelity.py --config configs/rq1_webtrees.yaml
+#   -> results/phonetic_fidelity/{report.md,summary.csv,mismatches.csv}
+
+# name search by encoder: match rates on real pairs, bucket sizes, spelling pairs
+uv run python scripts/name_search_eval.py --config configs/rq1_webtrees.yaml
+#   -> results/name_search/{table.md,summary.csv,spelling_pairs.csv,manifest.json}
+```
+
+`name_search_eval.py` options: `--min-criteria` (old-method pairs, default 4), `--n-clones`
+(tier-1 sample, default 2000), `--bucket-sample` (people for name-level bucket sizes,
+default 10000), `--encoders` (`beider_morse` is available but not in the default list: on the
+full population it ran for more than 10 minutes without finishing). Seeded by the config's `seed`.
 
 ## 2. RQ2 — verification
 

@@ -11,10 +11,24 @@ resolution-markers = [
 ]
 
 [[package]]
+name = "abydos"
+version = "0.5.0"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "deprecation" },
+    { name = "numpy" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/30/53/4d8dfccbbfe6031a2293941d718dfda7cf2e39883f915b5e3b2c057b518c/abydos-0.5.0.tar.gz", hash = "sha256:4c02e84e18211ede6885e4347a93e64fe15b777bdce0d69ac5a8617a26baef4f", size = 416089, upload-time = "2020-01-11T00:00:29.052Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/7f/a5/ca258a571997be1c9483d6075bbc1b9487ae80f3bb3bf1f60db0b29f5aa6/abydos-0.5.0-py2.py3-none-any.whl", hash = "sha256:fe758c8f8456a703b7637ab9ac49457c1461d1ee61c97b52a6d803a567f355e1", size = 886001, upload-time = "2020-01-11T00:00:25.853Z" },
+]
+
+[[package]]
 name = "acadian-entity-resolution"
 version = "0.1.0"
 source = { editable = "." }
 dependencies = [
+    { name = "abydos" },
     { name = "genealogie-acadienne" },
     { name = "httpx" },
     { name = "numpy" },
@@ -37,7 +51,8 @@ dev = [
 
 [package.metadata]
 requires-dist = [
-    { name = "genealogie-acadienne", git = "https://github.com/Incandescent-Turtle/genealogie-acadienne.git?rev=3a3fb31718ad599f1de82f6956dbe92a15f5e84b" },
+    { name = "abydos", specifier = ">=0.5.0" },
+    { name = "genealogie-acadienne", git = "https://github.com/Incandescent-Turtle/genealogie-acadienne.git?rev=1836c3db777362f26a3140ca685a6fb1706b0c65" },
     { name = "httpx", specifier = ">=0.27" },
     { name = "numpy", specifier = ">=2.1" },
     { name = "pandas", specifier = ">=2.2" },
@@ -391,6 +406,18 @@ wheels = [
 ]
 
 [[package]]
+name = "deprecation"
+version = "2.1.0"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "packaging" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/5a/d3/8ae2869247df154b64c1884d7346d412fed0c49df84db635aab2d1c40e62/deprecation-2.1.0.tar.gz", hash = "sha256:72b3bde64e5d778694b0cf68178aed03d15e15477116add3fb773e581f9518ff", size = 173788, upload-time = "2020-04-20T14:23:38.738Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/02/c3/253a89ee03fc9b9682f1541728eb66db7db22148cd94f89ab22528cd1e1b/deprecation-2.1.0-py2.py3-none-any.whl", hash = "sha256:a10811591210e1fb0e768a8c25517cabeabcba6f0bf96564f8ff45189f90b14a", size = 11178, upload-time = "2020-04-20T14:23:36.581Z" },
+]
+
+[[package]]
 name = "filelock"
 version = "4.3.1"
 source = { registry = "https://pypi.org/simple" }
@@ -484,7 +511,7 @@ wheels = [
 [[package]]
 name = "genealogie-acadienne"
 version = "0.1.0"
-source = { git = "https://github.com/Incandescent-Turtle/genealogie-acadienne.git?rev=3a3fb31718ad599f1de82f6956dbe92a15f5e84b#3a3fb31718ad599f1de82f6956dbe92a15f5e84b" }
+source = { git = "https://github.com/Incandescent-Turtle/genealogie-acadienne.git?rev=1836c3db777362f26a3140ca685a6fb1706b0c65#1836c3db777362f26a3140ca685a6fb1706b0c65" }
 dependencies = [
     { name = "pandas" },
     { name = "pyarrow" },

@@ -27,7 +27,7 @@ flowchart LR
   subgraph ER["acadian_er (project-specific)"]
     GRAPH["graph<br/>features + PyG edges<br/>k-hop ego batches"]
     BENCH["benchmark<br/>clone + tiers t0–t5"]
-    BASE["baselines<br/>exact_name · tfidf · sentence_transformer"]
+    BASE["baselines<br/>exact_name · soundex · daitch_mokotoff · fonem · double_metaphone · tfidf · sentence_transformer"]
     RGCN["model<br/>R-GCN k=0/1/2<br/>InfoNCE training"]
     EVAL["evaluation<br/>Recall@K · MRR"]
     RQ2["rq2<br/>context · prompt · backends<br/>parse · faithfulness"]

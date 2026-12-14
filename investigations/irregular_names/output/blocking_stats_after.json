@@ -1,0 +1,13 @@
+{
+  "label": "after",
+  "personnes": 140086,
+  "sans_cle": 1741,
+  "cles_distinctes": 73522,
+  "affectations": 267116,
+  "cles_par_personne_moyenne": 1.91,
+  "personnes_par_cle_mediane": 1.0,
+  "personnes_par_cle_p90": 5,
+  "personnes_par_cle_max": 1890,
+  "paires_dans_les_blocs": 16063643,
+  "surnames_distincts": 8817
+}

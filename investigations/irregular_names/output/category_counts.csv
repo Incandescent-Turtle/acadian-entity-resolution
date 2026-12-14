@@ -1,0 +1,48 @@
+categorie,noms,part_pct,arbres,mal_prenoms,mal_alias,mal_cles_nom
+dit_simple,13820,9.865,63,0,157,157
+parentheses (any),9289,6.631,63,0,91,115
+parentheses: alternative/other,8853,6.32,63,0,89,113
+hyphenated given name,4060,2.898,48,0,2,2
+period .,3798,2.711,63,0,6,7
+parentheses in n_givn,2331,1.664,53,0,75,75
+unknown/inconnu/NN/sans nom,1257,0.897,57,0,1,1
+very long (>6 tokens),1212,0.865,52,0,80,80
+parentheses in n_surn,1165,0.832,40,0,4,28
+"other punctuation (; : , ! @ * & + =)",1022,0.73,62,0,8,9
+GEDCOM placeholder @P.N. / @N.N.,787,0.562,60,0,0,1
+extra words after surname (no dit/paren/a/ou),591,0.422,57,376,34,34
+dit_ou (dit X ou Y),582,0.415,37,0,13,13
+a_chain (any),514,0.367,42,34,10,10
+Mac/Mc spelling differs between n_surn and n_full,408,0.291,50,0,0,0
+all-caps given name,395,0.282,50,0,0,1
+question mark,354,0.253,28,0,0,24
+dit aussi / dite aussi,309,0.221,19,0,2,2
+parentheses: (a X) chain,288,0.206,25,27,9,9
+a_chain without parentheses,226,0.161,34,7,1,1
+suffix Jr/Sr/Junior/fils/pere/aine/jeune/cadet,189,0.135,42,176,82,82
+parentheses: (dit X),189,0.135,14,0,2,2
+quotes,164,0.117,32,0,2,2
+title/prefix,136,0.097,38,17,7,7
+dit_multiple (dit X dit Y),133,0.095,25,0,13,13
+suffix fils/pere/aine/jeune/cadet (French),103,0.074,31,100,67,67
+suffix Jr/Sr (English),67,0.048,26,63,4,4
+dit X a Y (patronymic after dit),60,0.043,25,0,1,1
+ou/or alternative without dit,38,0.027,21,0,0,0
+a_chain with 2+ links (X a Y a Z),38,0.027,14,3,0,0
+roman numeral token,22,0.016,13,2,0,0
+digits,16,0.011,11,0,1,1
+veuve/wid./widow,14,0.01,9,1,0,0
+single token (mononym),13,0.009,9,0,0,0
+parentheses: unclosed,8,0.006,8,0,0,0
+"ordinal (1er, 2nd, 2e...)",7,0.005,6,0,1,1
+nee/née (maiden name),6,0.004,5,0,0,0
+surname not found in n_full (other than Mac/Mc),4,0.003,3,0,0,0
+"placeholder (___, ..., xxx)",3,0.002,2,0,0,0
+dite_soit,2,0.001,1,0,0,0
+brackets [] {} <>,2,0.001,1,0,0,0
+empty surname,1,0.001,1,0,0,0
+hash #,0,0.0,0,0,0,0
+slash /,0,0.0,0,0,0,0
+empty given name,0,0.0,0,0,0,0
+non-Latin characters,0,0.0,0,0,0,0
+ligature/barred letter (oe ae o/ ss l/ d/ i),0,0.0,0,0,0,0

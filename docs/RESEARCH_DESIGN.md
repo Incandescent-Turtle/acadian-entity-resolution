@@ -50,6 +50,7 @@ is a miss for every method.
 | Method | Information used |
 | --- | --- |
 | `exact_name` | the old repo's method: exact normalised-name pool first, then the number of concordant criteria from `comparer` (birth, baptism, death, burial, marriage, parents, children). Uses relatives' names, as the old method does |
+| `soundex`, `daitch_mokotoff`, `fonem`, `double_metaphone` | attribute-only, name only: phonetic codes (`abydos`) of the surname (dit aliases included) and given names; score = surname-code match + Jaccard of given-name codes. Shows what name evidence alone does, and how the site's own Soundex search fares (ADR 0010) |
 | `tfidf` | attribute-only: char 2–4-gram TF-IDF of the record written out as text |
 | `sentence_transformer` | attribute-only: a pretrained multilingual sentence model on the same text |
 | `rgcn_k0` | the R-GCN with zero hops: attribute features only (same model and training as k=1/2) |

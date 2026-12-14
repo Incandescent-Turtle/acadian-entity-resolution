@@ -21,6 +21,9 @@ the checks at the end show how to verify the most important points.
   repositories). `wt_media` is empty.
 - `person_comparisons` is not a WebTrees table. It was added later and holds 29,980 pairs of
   people from different trees with the same name, each with the facts they agree on.
+  "Same name" means an IDENTICAL normalised full name (`nom_norm`): the old pairing step
+  groups by it. So every pair, whatever its `n_criteria`, agrees on surname and given names
+  by construction, and the table says nothing about how names vary between records of one person.
 - `person_comparisons0` and `person_comparisons1` are older copies of it with the same
   columns (neither is a WebTrees table). `person_comparisons1` (29,980 pairs) has the same
   pairs and values; only `comparison_date` differs. `person_comparisons0` is a partial
@@ -75,7 +78,22 @@ If HANKINSON is kept, every HARRINGTON person has a perfect duplicate; these are
   for duplicates.
 - **`REFN`**: a per-tree record counter (`1056`, `4416`…), not an identity.
 - **`n_soundex_*`, `p_*_soundex`**: WebTrees' own phonetic codes, designed for English
-  names. Nobody has checked how well they work on these French names.
+  names. How they are built (checked on the 140k names outside the ignored trees):
+  - Each code column is a `:`-separated list. `n_givn` / `n_surn` are split on spaces; each
+    word gets one code, and when there are several words one more code is added for all the
+    words joined (`Jean Baptiste` -> `J500:B132:J511`). Duplicate codes are dropped.
+  - Only the ASCII letters of a word count. Accented letters are dropped, not turned into
+    their base letter (`Cécile` -> `C400`, as `Ccile`); hyphens and apostrophes join the
+    words (`Marie-Anne` is one word, `d'Entremont` -> `D536`).
+  - `Soundex` (`_std`): standard American Soundex where H and W separate two letters with
+    the same code (`Josephphilippe` -> `J211`). A name that is only a placeholder
+    (`@P.N.`, `@N.N.`) has a NULL code (351 given, 440 surname rows).
+  - Daitch-Mokotoff (`_dm`): 6 digits per code, several alternatives per word, in no sorted
+    order. Its table gives an initial `C` the codes `5` and `34` (`Comeau` -> `560000:346000`),
+    and an initial `J` the codes `1`, `4` and `5`; the common Morse/abydos rules give `4` for
+    `C` and `1`, `4` for `J`. Names with several words add codes for the joined words.
+  - A handful of rows (18 surname rows, e.g. `Hubbard`) carry codes of other names too, as if
+    the name text had been edited after the codes were made.
 
 ## Names
 - `wt_name.n_type` is always `NAME`: there are no `_MARNM` (married name) or `_AKA` rows.
