@@ -23,8 +23,12 @@ See `docs/RESEARCH_DESIGN.md` for the full design and `docs/ARCHITECTURE.md` for
 - Scaffold only: no tuning, no real training runs. Sensible defaults.
 - **Moving to the real data: start from `docs/REAL_DATA_PLAN.md`.** The real data was audited
   on 2026-11-26 (`scripts/audit_real_data.py`; findings in `docs/DATA_MODEL.md` and
-  `docs/DATASET_NOTES.md`). Step 1.1 (exclude HANKINSON) is done; decisions 1.2–1.4 are still
-  to discuss with the user before steps 2–6.
+  `docs/DATASET_NOTES.md`). As of 2026-12-14: Steps 1.1, 1.2 (tier 1 uses the dit as the given
+  name), 2.1, 2.3, 2.4 (name parsing, in the library) and 3.1 are done; 2.2 was rejected.
+  Decisions 1.3 (RQ2 pair sources) and 1.4 (sources/notes) are still open. The snapshot in
+  `data/snapshots/webtrees` was rebuilt with the library pin; the RQ1 benchmark has NOT been
+  rebuilt since the tier-1 change. Phonetic name baselines and the name-search study:
+  ADR 0010 and `docs/EXPERIMENTS.md`.
 
 ## Commands
 ```bash
@@ -99,3 +103,4 @@ into the library, a push to `package-module`, and a pin bump here):
 | `src/acadian_er/experiments/` | stage functions used by the CLI and smoke tests |
 | `configs/` | experiment YAML (`tiny_test` for tests, `dev_synthetic`, real-data configs) |
 | `docs/` | architecture, research design, data model, dataset notes, experiments, hardware, staging, ADRs |
+| `investigations/` | one-off analyses of the real data (`irregular_names/`: the survey behind the library's name-parsing rules). Outputs with real names are gitignored; clean up at hand-off |

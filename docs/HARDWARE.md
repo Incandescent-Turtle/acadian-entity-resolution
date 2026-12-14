@@ -70,6 +70,14 @@ batch 256, 20k anchors per epoch, 3 epochs.
 - If training gets too slow on real data, cache base features and augment at the
   feature level, or use DataLoader workers. That's a performance change, not a modelling one.
 
+## Machines until early January 2027
+
+From 2026-12-14 the user has a laptop with **no GPU** (8 GB RAM) and a **GTX 1060 6 GB**
+machine; the GTX 1070 below is back in about three weeks. Plan GPU work (R-GCN training on
+the real graph, local LLM runs) for the 1060. 6 GB fits a 7–8B model at 4-bit with a
+moderate context (k=2 contexts are a few thousand tokens at most); measure R-GCN memory on
+the real graph before a full run.
+
 ## RQ2 local models (Ollama, 8 GB)
 
 A 7–8B instruct model at 4-bit quantisation (e.g. `qwen2.5:7b-instruct`, about 5 GB)

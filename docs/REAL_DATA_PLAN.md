@@ -45,6 +45,20 @@ uv run python scripts/audit_real_data.py --config configs/rq1_webtrees.yaml   # 
    several criteria (`person_comparisons` with `n_criteria >= 4`: 541 pairs, fewer once the
    HANKINSON/HARRINGTON copies are removed), and record
    each pair's origin (`source` already exists). **decision**
+   - *Found 2026-12-14:* every `person_comparisons` pair has an identical normalised full
+     name (DATASET_NOTES), so old-method pairs are all name-easy. A good mix also needs
+     ranker pairs with differing names, and some random same-surname pairs as clear
+     non-matches; aim for roughly 40–50% matches among 150–200 labelled pairs, and record
+     each pair's source. Still a **decision**.
+   - *RQ2 points discussed with the user (2026-12-14), not yet decided:* labels are made with
+     the whole tree visible, which can favour k=2, so record per label whether family was
+     decisive, and ideally have a second labeller (e.g. someone at the Centre acadien) label
+     ~40 pairs for Cohen's kappa; report "insufficient" as its own outcome (coverage, plus
+     precision/recall on answered pairs); rerun ~30 pairs 3 times per hosted model for
+     stability; fix one fact serialisation and order, and log context length per k.
+   - *Models (user, 2026-12-14):* three, chosen after the move to the GTX 1060 machine: a
+     GPT-4-class hosted model, a local 7–8B model, and a cheap or specialised one
+     (Jellyfish-8B is a candidate). Rough cost: ~400 calls per model, under 1M input tokens.
 4. **Sources and notes** (343k citations, 117k notes). Proposed: leave them out of RQ1 and
    RQ2 for now and mention them as future work. Shared source titles could later be
    a signal, or RQ2 context. **decision**
