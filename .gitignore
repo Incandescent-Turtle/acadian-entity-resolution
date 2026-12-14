@@ -24,3 +24,10 @@ dist/
 .idea/
 
 report.zip
+
+# Investigations: outputs list real names; only count tables are committed
+investigations/*/output/*
+!investigations/*/output/category_counts.csv
+!investigations/*/output/category_counts_before.csv
+!investigations/*/output/before_after.csv
+!investigations/*/output/blocking_stats_*.json

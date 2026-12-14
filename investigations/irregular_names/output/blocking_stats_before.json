@@ -1,0 +1,13 @@
+{
+  "label": "before",
+  "personnes": 140086,
+  "sans_cle": 511,
+  "cles_distinctes": 69673,
+  "affectations": 253406,
+  "cles_par_personne_moyenne": 1.81,
+  "personnes_par_cle_mediane": 1,
+  "personnes_par_cle_p90": 5,
+  "personnes_par_cle_max": 1884,
+  "paires_dans_les_blocs": 14620688,
+  "surnames_distincts": 8438
+}

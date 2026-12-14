@@ -1,0 +1,48 @@
+categorie,noms,mal_prenoms,mal_alias,mal_cles_nom,mal_prenoms_apres,mal_alias_apres,mal_cles_nom_apres
+dit_simple,13820,0,643,698,0,157,157
+parentheses (any),9289,5735,324,1506,0,91,115
+parentheses: alternative/other,8853,5497,297,1476,0,89,113
+hyphenated given name,4060,0,22,33,0,2,2
+period .,3798,0,14,477,0,6,7
+parentheses in n_givn,2331,199,87,103,0,75,75
+unknown/inconnu/NN/sans nom,1257,672,1,713,0,1,1
+very long (>6 tokens),1212,0,282,294,0,80,80
+parentheses in n_surn,1165,3,4,1165,0,4,28
+"other punctuation (; : , ! @ * & + =)",1022,0,18,469,0,8,9
+GEDCOM placeholder @P.N. / @N.N.,787,0,0,446,0,0,1
+extra words after surname (no dit/paren/a/ou),591,413,38,45,376,34,34
+dit_ou (dit X ou Y),582,0,61,62,0,13,13
+a_chain (any),514,513,110,112,34,10,10
+Mac/Mc spelling differs between n_surn and n_full,408,0,0,408,0,0,0
+all-caps given name,395,0,0,10,0,0,1
+question mark,354,46,0,313,0,0,24
+dit aussi / dite aussi,309,0,309,309,0,2,2
+parentheses: (a X) chain,288,268,47,49,27,9,9
+a_chain without parentheses,226,225,60,60,7,1,1
+suffix Jr/Sr/Junior/fils/pere/aine/jeune/cadet,189,184,82,82,176,82,82
+parentheses: (dit X),189,0,12,15,0,2,2
+quotes,164,0,2,3,0,2,2
+title/prefix,136,115,35,37,17,7,7
+dit_multiple (dit X dit Y),133,0,29,30,0,13,13
+suffix fils/pere/aine/jeune/cadet (French),103,100,67,67,100,67,67
+suffix Jr/Sr (English),67,66,4,4,63,4,4
+dit X a Y (patronymic after dit),60,0,54,54,0,1,1
+ou/or alternative without dit,38,0,0,1,0,0,0
+a_chain with 2+ links (X a Y a Z),38,38,11,12,3,0,0
+roman numeral token,22,22,1,2,2,0,0
+digits,16,12,1,4,0,1,1
+veuve/wid./widow,14,14,1,1,1,0,0
+single token (mononym),13,0,0,7,0,0,0
+parentheses: unclosed,8,4,2,3,0,0,0
+"ordinal (1er, 2nd, 2e...)",7,6,1,2,0,1,1
+nee/née (maiden name),6,6,0,0,0,0,0
+surname not found in n_full (other than Mac/Mc),4,0,0,0,0,0,0
+"placeholder (___, ..., xxx)",3,0,0,0,0,0,0
+dite_soit,2,0,2,2,0,0,0
+brackets [] {} <>,2,0,0,0,0,0,0
+empty surname,1,0,0,0,0,0,0
+hash #,0,0,0,0,0,0,0
+slash /,0,0,0,0,0,0,0
+empty given name,0,0,0,0,0,0,0
+non-Latin characters,0,0,0,0,0,0,0
+ligature/barred letter (oe ae o/ ss l/ d/ i),0,0,0,0,0,0,0
