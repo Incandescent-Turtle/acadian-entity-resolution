@@ -33,7 +33,10 @@ def test_training_is_seeded_and_saves(population, tiny_cfg, tmp_path):
     g = build_graph(population, tiny_cfg.features)
     a = train_encoder(g, 1, tiny_cfg, log=lambda *x: None)
     b = train_encoder(g, 1, tiny_cfg, log=lambda *x: None)
-    assert a.history == b.history and len(a.history) == tiny_cfg.train.epochs
+    # Not bit-for-bit: in some processes float32 summation order differs by ~1e-7 (relative ~5e-8).
+    # A seeding bug would change the losses by far more than this tolerance.
+    assert len(a.history) == len(b.history) == tiny_cfg.train.epochs
+    assert np.allclose(a.history, b.history, rtol=1e-6, atol=1e-6)
     keys = g.keys[:10]
     save_encoder(a, tmp_path / "m.pt", g.encoder.dim)
     again = load_encoder(tmp_path / "m.pt", tiny_cfg)
