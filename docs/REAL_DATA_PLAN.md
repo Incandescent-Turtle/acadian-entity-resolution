@@ -34,7 +34,8 @@ uv run python scripts/audit_real_data.py --config configs/rq1_webtrees.yaml   # 
    *given name* ("Tim Comeau" for "Timothée COMEAU dit Tim"). Proposed: rename the
    perturbation to "dit nickname used as given name" and add a surname-dit variant only
    when the alias really is a surname. This changes the research design (RESEARCH_DESIGN.md
-   tier table). **decision**
+   tier table). **Decided (2026-12-14): yes, redefine tier 1 this way. Not implemented yet
+   (Step 3.1); the RQ1 benchmark must be rebuilt after it.**
    - The user's intent for dits (2026-11-26): a dit is an aka, and a person may be known
      **only** by their dit name in another tree, sometimes with no proper given name at all.
      The surname reading came from the library's assumption (classic Acadian surname dits),
@@ -50,14 +51,24 @@ uv run python scripts/audit_real_data.py --config configs/rq1_webtrees.yaml   # 
 
 ## Step 2 — library fixes (`genealogie-acadienne`, then push and bump the pin)
 1. `donnees.noms.ARBRES_IGNORES`: HANKINSON added (library `3a3fb31`).
-2. `commun.variantes.cles_noms_famille`: stop using a dit alias as a surname key when it is
-   one of the person's own given names (63% of dits). Today "dite Léa" adds a surname key
-   `lea`, which only adds noise to the candidates. Keep it when it is not a given name.
-3. `commun.variantes.GROUPES_PRENOMS`: add the nickname forms the audit shows (Harry →
+2. ~~`commun.variantes.cles_noms_famille`: stop using a dit alias as a surname key when it
+   is one of the person's own given names.~~ **Rejected (2026-12-14):** a junk surname key
+   costs little, and a rare surname that is also a given name must not be missed. Dit
+   aliases stay surname keys.
+3. **Done (library `c62a140`, branch `feat/noms-variantes`).** `commun.variantes.GROUPES_PRENOMS`: add the nickname forms the audit shows (Harry →
    Henri, Hattie → Henriette, Bob → Robert, Ralph → Raphaël, Tim → Timothée, Alphée →
    Alpheus…). Take the list from the audit's "other nickname" rows; the library's tests
    must not use real data, so write them with made-up names.
-4. `commun.noms`: handle alternatives in parentheses ("Michel (Pierre) DUGAS", "Johnson
+4. **Done (library `dceacf0`..`1836c3d`, branch `feat/noms-variantes`)**, with more rules
+   than planned, all from a survey of the real names (`../investigations/irregular_names/`,
+   outside both repos; its `output/` holds real names and is never committed). Implemented:
+   parentheses (both a surname key and a given-name token for blocking; `classer_parentheses`
+   for scoring), placeholders as missing data, numerals and titles dropped, née/veuve as extra
+   surname keys, "dit aussi", Mac/Mc, nicknames in several groups (fred -> alfred, frederic),
+   and two new `Personne` fields: `prenoms_ascendants` (the "à" chain: father, grandfather...)
+   and `suffixe` (junior, senior, aine, jeune, cadet...). Not done: extra words after the
+   surname (survey rule 10, not approved). The new fields are not yet used by `comparer`.
+   Original item: `commun.noms`: handle alternatives in parentheses ("Michel (Pierre) DUGAS", "Johnson
    (Jeanson)", "(dit Jasmin)") and "dit X dit Y" / "dite soit X ou Y".
 5. `commun.dates.analyser_date`: accept "A OR B" (0.3% of dates), for example as an
    interval from A to B.
