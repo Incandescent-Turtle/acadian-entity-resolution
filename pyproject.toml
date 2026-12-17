@@ -16,6 +16,13 @@ dependencies = [
     # docs/HARDWARE.md); cu126 is the last wheel line with Pascal (sm_61) kernels, and
     # 2.14 is its last release.
     "torch>=2.14,<2.15",
+    # Linux (WSL2): the cu126 wheel's CUDA runtime libraries. uv locks torch's dependencies
+    # from the Windows wheel's metadata, so they are not pulled in automatically.
+    "cuda-toolkit[cublas,cudart,cufft,cupti,curand,cusolver,cusparse,nvrtc,nvtx]==12.6.3; sys_platform == 'linux'",
+    "nvidia-cudnn-cu12==9.10.2.21; sys_platform == 'linux'",
+    "nvidia-cusparselt-cu12==0.7.1; sys_platform == 'linux'",
+    "nvidia-nccl-cu12==2.29.3; sys_platform == 'linux'",
+    "nvidia-nvjitlink-cu12>=12.6.85,<13; sys_platform == 'linux'",
     "torch-geometric==2.8.1",
     "numpy>=2.1",
     "pandas>=2.2",
@@ -31,22 +38,16 @@ dependencies = [
 [dependency-groups]
 dev = ["pytest>=8"]
 
-# uv: torch with CUDA 12.6 (last line with Pascal kernels) on Windows, CPU-only on Linux.
+# uv: torch with CUDA 12.6 (last line with Pascal kernels) on Windows and Linux (WSL2 uses the Windows driver).
 # pip ignores this; see docs/HARDWARE.md.
 [tool.uv.sources]
 torch = [
-    { index = "pytorch-cu126", marker = "sys_platform == 'win32'" },
-    { index = "pytorch-cpu", marker = "sys_platform == 'linux'" },
+    { index = "pytorch-cu126", marker = "sys_platform == 'win32' or sys_platform == 'linux'" },
 ]
 
 [[tool.uv.index]]
 name = "pytorch-cu126"
 url = "https://download.pytorch.org/whl/cu126"
-explicit = true
-
-[[tool.uv.index]]
-name = "pytorch-cpu"
-url = "https://download.pytorch.org/whl/cpu"
 explicit = true
 
 [project.scripts]
