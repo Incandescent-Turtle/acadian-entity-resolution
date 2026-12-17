@@ -32,13 +32,15 @@ See `docs/RESEARCH_DESIGN.md` for the full design and `docs/ARCHITECTURE.md` for
 
 ## Commands
 ```bash
-uv sync                     # torch cu126 on Windows, CPU on Linux (pyproject [tool.uv])
+uv sync                     # torch cu126 (Pascal GPUs) on Windows and Linux/WSL2 (pyproject [tool.uv])
 
+uv run python scripts/check_setup.py --config configs/rq2_ollama.yaml   # GPU, RAM, data, Ollama: what is missing
 uv run pytest                                                   # all tests, CPU, < 1 min
 uv run acadian-er rq1 --config configs/dev_synthetic.yaml       # RQ1 end to end on synthetic data
 uv run acadian-er rq2-synthetic --config configs/dev_synthetic.yaml
 uv run acadian-er snapshot --config configs/rq1_webtrees.yaml   # Parquet export -> Personne snapshot (~45 s, 1.5 GB)
 ```
+GPU/Ollama/WSL2 setup (needs `sudo` in a real terminal for Ollama): README, "GPU and local LLM setup".
 Stages: `snapshot synth benchmark train evaluate rq1 rq2-candidates rq2 rq2-synthetic`
 (see `docs/EXPERIMENTS.md`).
 

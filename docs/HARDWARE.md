@@ -1,9 +1,9 @@
 # Hardware
 
-Target: an **NVIDIA GTX 1070** (8 GB, Pascal, compute capability **6.1 / sm_61**) for
-training and inference. All tests are **CPU-only**.
+Target: an NVIDIA **Pascal** GPU with 6-8 GB (GTX 1060/1070, compute capability
+**6.1 / sm_61**) for training and inference. All tests are **CPU-only**.
 
-## PyTorch and CUDA for Pascal (checked 2026-11-20)
+## PyTorch and CUDA for Pascal
 
 - PyTorch's CUDA 12.8 and 12.9 builds dropped Maxwell and Pascal starting with 2.8.
   The CUDA 13 builds don't support them either.
@@ -14,11 +14,10 @@ training and inference. All tests are **CPU-only**.
 So we pin **`torch==2.14.1` from the `cu126` index**, and `pyproject.toml` allows
 `torch>=2.14,<2.15`.
 
-Checked on this machine:
+Expected on a Pascal card (checked with a GTX 1070 and a GTX 1060):
 ```
 torch 2.14.1+cu126, cuda available: True, device capability (6, 1)
 arch list: sm_50 sm_60 sm_61 sm_70 sm_75 sm_80 sm_86 sm_90
-GPU: NVIDIA GeForce GTX 1070, driver 582.78
 ```
 
 ### Install
@@ -29,10 +28,10 @@ uv run python -c "import torch; print(torch.__version__, torch.cuda.is_available
 ```
 
 `pyproject.toml` (`[tool.uv.sources]` / `[[tool.uv.index]]`) takes `torch` from the
-**cu126** index on Windows and from the **CPU** index on Linux (tests are CPU-only, and
-it avoids the multi-GB CUDA wheels). `uv.lock` records both. Plain PyPI would give
-CPU-only torch on Windows and cu128+ (no Pascal) on Linux. The NVIDIA driver must
-support CUDA 12.6 (driver ≥ 560 on Windows; 582.78 is installed).
+**cu126** index on Windows and Linux (including WSL2). `uv.lock` records it. Plain PyPI
+would give CPU-only torch on Windows and cu128+ (no Pascal) on Linux. The NVIDIA driver
+must support CUDA 12.6 (driver ≥ 560). On CPU-only machines the cu126 wheels still work
+for tests (CUDA is just unavailable), but are a multi-GB download.
 
 Without uv, install torch from the cu126 index **first**, then the project:
 `pip install torch==2.14.1 --index-url https://download.pytorch.org/whl/cu126`, then
@@ -55,7 +54,7 @@ Sources:
 
 ## Memory and time
 
-Measured on the GTX 1070 with `dev_synthetic.yaml`: 42k people, 168k directed edges,
+Measured on a GTX 1070 with `dev_synthetic.yaml`: 42k people, 168k directed edges,
 batch 256, 20k anchors per epoch, 3 epochs.
 
 | | k=0 | k=1 | k=2 |
@@ -70,17 +69,24 @@ batch 256, 20k anchors per epoch, 3 epochs.
 - If training gets too slow on real data, cache base features and augment at the
   feature level, or use DataLoader workers. That's a performance change, not a modelling one.
 
-## Machines until early January 2027
+## Linux and WSL2
 
-From 2026-12-14 the user has a laptop with **no GPU** (8 GB RAM) and a **GTX 1060 6 GB**
-machine; the GTX 1070 below is back in about three weeks. Plan GPU work (R-GCN training on
-the real graph, local LLM runs) for the 1060. 6 GB fits a 7–8B model at 4-bit with a
-moderate context (k=2 contexts are a few thousand tokens at most); measure R-GCN memory on
-the real graph before a full run.
+`pyproject.toml` takes torch from the **cu126** index on Linux as well as Windows, and lists
+torch's NVIDIA runtime wheels explicitly for Linux (uv locks torch's dependencies from the
+Windows wheel's metadata, so without them `import torch` fails). Under WSL2 the Windows
+NVIDIA driver is used (`/usr/lib/wsl/lib/nvidia-smi` shows the GPU); no Linux driver is
+needed. Check with `uv run python scripts/check_setup.py`.
 
-## RQ2 local models (Ollama, 8 GB)
+WSL2 gets about half of the machine's RAM by default; 12 GB or more is advised for the real
+graph (see the README, "GPU and local LLM setup"). The CPU, not the GPU, is the training
+bottleneck. Measure peak RAM per stage with `/usr/bin/time -v` ("Maximum resident set size")
+on the first real runs.
+
+## RQ2 local models (Ollama, 6-8 GB)
 
 A 7–8B instruct model at 4-bit quantisation (e.g. `qwen2.5:7b-instruct`, about 5 GB)
-fits in 8 GB VRAM with a 4–8k context. The k=2 contexts are a few hundred to a few
+fits in 6-8 GB VRAM with a 4–8k context. Ollama's default context window is small and it
+truncates silently, so `rq2.backend.num_ctx` is set (8192 in `rq2_ollama.yaml`) and the
+backend raises if a prompt fills the window. The k=2 contexts are a few hundred to a few
 thousand tokens. Larger models go through the `openai_compat` backend (OpenRouter or
 the cluster).

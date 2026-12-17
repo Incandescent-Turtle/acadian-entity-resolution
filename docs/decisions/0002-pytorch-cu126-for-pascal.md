@@ -1,6 +1,6 @@
 # 0002 — PyTorch 2.14 from the CUDA 12.6 index
 
-**Context.** The training GPU is a GTX 1070 (sm_61). PyTorch's CUDA 12.8+ and 13.x
+**Context.** The target GPUs are Pascal cards such as the GTX 1060/1070 (sm_61). PyTorch's CUDA 12.8+ and 13.x
 wheels no longer include Pascal kernels. The cu126 wheels still do, and 2.14 is the last
 release that publishes them. Python is 3.13, because the library requires it.
 

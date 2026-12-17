@@ -19,8 +19,8 @@ data so far, and nothing has been tuned.
 ## Setup
 
 Python 3.13 (pinned in `.python-version`), managed with [uv](https://docs.astral.sh/uv/).
-`uv sync` picks the PyTorch build per platform: **CUDA 12.6** on Windows (the last line
-with kernels for the GTX 1070, Pascal sm_61) and CPU-only on Linux. See
+`uv sync` installs the **CUDA 12.6** PyTorch build on Windows and on Linux/WSL2 (the last
+line with kernels for Pascal GPUs such as the GTX 1060/1070, sm_61). See
 [docs/HARDWARE.md](docs/HARDWARE.md).
 
 ```bash
@@ -38,6 +38,30 @@ and bump the pinned commit instead.
 The real data is read from the Parquet export in `../data/parquet/` (`data.parquet_dir`).
 To read a live WebTrees MariaDB instead, set `data.database: mariadb`, copy `.env.example`
 to `.env` and fill in the `DB_*` values. LLM API keys go in `.env` too.
+
+## GPU and local LLM setup (for the real-data runs)
+
+Needed only for training on the real graph and for RQ2 with a local model. Tests and the
+synthetic quickstart run on CPU without any of this.
+
+1. **GPU.** NVIDIA driver with CUDA 12.6 support (Windows driver >= 560; on WSL2 the
+   Windows driver is used, nothing to install in Linux). `uv sync` does the rest.
+2. **Ollama** (local LLM server). The installer needs `sudo`, so run it in a normal
+   terminal (`!` in an agent session cannot type the password):
+   ```bash
+   curl -fsSL https://ollama.com/install.sh | sh     # Linux/WSL2; on Windows use the installer from ollama.com
+   ollama serve                                      # only if it is not already running as a service
+   ollama pull qwen2.5:7b-instruct                   # ~4.7 GB; model named in configs/rq2_ollama.yaml
+   ```
+3. **Memory.** WSL2 gets about half of the machine's RAM by default. 12 GB or more is
+   advised: set `memory=12GB` under `[wsl2]` in `C:\Users\<you>\.wslconfig`, then run
+   `wsl --shutdown` from Windows.
+4. **Check everything** (starts no run; prints a fix for each problem):
+   ```bash
+   uv run python scripts/check_setup.py --config configs/rq2_ollama.yaml
+   ```
+   It also reports the snapshot, the Parquet export and whether the sentence-transformer
+   model is cached (it downloads ~470 MB on the first `evaluate`).
 
 ## Getting the real data
 
@@ -115,7 +139,7 @@ acadian-er rq2 --config configs/rq2_ollama.yaml               # or configs/rq2_o
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | modules, data flow, interfaces (diagram) |
 | [docs/DATA_MODEL.md](docs/DATA_MODEL.md) | `Personne` -> graph and features; assumed vs confirmed |
 | [docs/EXPERIMENTS.md](docs/EXPERIMENTS.md) | how to run each stage, where results go |
-| [docs/HARDWARE.md](docs/HARDWARE.md) | PyTorch/CUDA for the GTX 1070, memory and timings |
+| [docs/HARDWARE.md](docs/HARDWARE.md) | PyTorch/CUDA for Pascal GPUs (1060/1070), WSL2, memory and timings |
 | [docs/LIBRARY_STAGING.md](docs/LIBRARY_STAGING.md) | code destined for `genealogie_acadienne` |
 | [docs/decisions/](docs/decisions/) | short ADRs for the design choices |
 

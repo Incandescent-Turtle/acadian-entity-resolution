@@ -56,7 +56,7 @@ uv run python scripts/audit_real_data.py --config configs/rq1_webtrees.yaml   # 
      ~40 pairs for Cohen's kappa; report "insufficient" as its own outcome (coverage, plus
      precision/recall on answered pairs); rerun ~30 pairs 3 times per hosted model for
      stability; fix one fact serialisation and order, and log context length per k.
-   - *Models (user, 2026-12-14):* three, chosen after the move to the GTX 1060 machine: a
+   - *Models (decided 2026-12-14):* three, chosen to fit a 6 GB GPU: a
      GPT-4-class hosted model, a local 7–8B model, and a cheap or specialised one
      (Jellyfish-8B is a candidate). Rough cost: ~400 calls per model, under 1M input tokens.
 4. **Sources and notes** (343k citations, 117k notes). Proposed: leave them out of RQ1 and
@@ -122,7 +122,7 @@ Update the "What the synthetic generator imposes" section of DATA_MODEL.md to ma
 
 ## Step 5 — small real-data run
 Run `rq1` on the real snapshot with a few anchors (e.g. `n_anchors: 20`, 1–2 epochs) to
-check time and memory on the 8 GB laptop before any full run. Watch the queries with the
+check time and memory on the target machine before any full run. Watch the queries with the
 largest candidate lists (up to about 2,000) and the sentence-transformer encoding of the
 whole snapshot.
 

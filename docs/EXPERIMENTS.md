@@ -86,6 +86,12 @@ full population it ran for more than 10 minutes without finishing). Seeded by th
 
 ## 2. RQ2 — verification
 
+Before the first real run, set up the GPU and Ollama and run the check (README, "GPU and
+local LLM setup"): `uv run python scripts/check_setup.py --config configs/rq2_ollama.yaml`.
+The Ollama server must be running (`curl localhost:11434` answers "Ollama is running")
+and `rq2.backend.num_ctx` must cover the longest k=2 prompt; the backend raises if a
+prompt fills the window instead of letting Ollama truncate it silently.
+
 ```bash
 # 1) propose pairs from an RQ1 ranker's top results on real data
 acadian-er rq2-candidates --config configs/rq2_ollama.yaml   # -> data/rq2/candidates_to_label.jsonl
