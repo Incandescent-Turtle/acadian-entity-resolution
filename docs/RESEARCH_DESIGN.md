@@ -19,8 +19,10 @@ real person often appears in several trees with:
 The anchor and their immediate family (parents, spouses, children; `clone_depth: 1`)
 are copied into a dummy tree. The clone and the original are a known match.
 
-**Tiers.** The same anchors are cloned once per tier, and one perturbation is applied
-to each clone:
+**Tiers.** Anchors are cloned once per tier, and one perturbation is applied to each
+clone. Every tier draws from one shared, seeded anchor order and skips anchors its
+perturbation cannot change (for example a t1 anchor with a single given name and no dit),
+until it has `n_anchors`; tiers that always apply (t0) share the same anchors:
 
 | Tier | Perturbation | What it tests |
 | --- | --- | --- |

@@ -42,7 +42,7 @@ def test_tiers(setup):
             family, key = _clone(index, anchor)
             before = dict(family)
             what = tier(family, key, random.Random(1), bc)
-            assert key in family and isinstance(what, str)
+            assert key in family and (what is None or isinstance(what, str))
             a = family[key]
             if name == "t3_parent_names":
                 roles = proches_par_role(a, indexer(family.values()))
@@ -50,7 +50,7 @@ def test_tiers(setup):
                 assert all(not x["nom"] for x in a.parents)
             if name == "t4_neighbourhood":
                 assert len(family) - 1 <= int((len(before) - 1) * bc.keep_fraction)
-            if name == "t5_one_line" and "kept" in what:
+            if name == "t5_one_line" and what and "kept" in what:
                 roles = proches_par_role(a, indexer(family.values()))
                 assert bool(roles["pere"]) != bool(roles["mere"])
             for p in family.values():     # references stay consistent after every tier
@@ -60,7 +60,8 @@ def test_tiers(setup):
 
 def test_build_save_load(population, tiny_cfg, tmp_path):
     bench = build_benchmark(population, tiny_cfg, log=lambda *a: None)
-    assert len(bench.queries) == len(bench.anchors) * len(tiny_cfg.benchmark.tiers)
+    assert len(bench.queries) == sum(len(a) for a in bench.tier_anchors.values())
+    assert all(q.perturbation for q in bench.queries)
     assert all(q.query[0] in bench.clone_trees for q in bench.queries)
     assert all(c[0] not in bench.clone_trees for q in bench.queries for c in q.candidates)
     assert sum(q.target_in_candidates for q in bench.queries) / len(bench.queries) > 0.8
@@ -88,7 +89,7 @@ def test_depth_two_clones_stay_consistent(population, tiny_cfg):
 def _person(full, given, surname):
     from genealogie_acadienne import Personne, normaliser
     return Personne(tree_id=1, person_id="I1", nom_complet=full, nom_norm=normaliser(full),
-                    sexe="M", faits=[], prenoms=given, nom_famille=surname)
+                    sexe="M", faits={}, prenoms=given, nom_famille=surname)
 
 
 @pytest.mark.parametrize("full, given, surname, name, what", [
@@ -107,3 +108,41 @@ def test_t1_name_dit(full, given, surname, name, what, tiny_cfg):
     desc = TIERS["t1_name"](family, (1, "I1"), random.Random(0), tiny_cfg.benchmark)
     assert what in desc
     assert p.nom_complet == name
+
+
+def test_not_applicable_is_none(tiny_cfg):
+    bc = tiny_cfg.benchmark
+    p = _person("Anatole FOUGERE", "Anatole", "FOUGERE")      # one given name, no dit
+    assert TIERS["t1_name"]({(1, "I1"): p}, (1, "I1"), random.Random(0), bc) is None
+    assert p.nom_complet == "Anatole FOUGERE"
+    for name in ("t2_dates", "t3_parent_names", "t4_neighbourhood", "t5_one_line"):
+        q = _person("Anatole FOUGERE", "Anatole", "FOUGERE")
+        assert TIERS[name]({(1, "I1"): q}, (1, "I1"), random.Random(0), bc) is None
+    assert TIERS["t0_clean"]({(1, "I1"): p}, (1, "I1"), random.Random(0), bc) == "none"
+
+
+def test_perturbable_anchors_only(population, tiny_cfg, monkeypatch):
+    from acadian_er.benchmark import build as bmod
+
+    # make the first pool anchors unperturbable for t1 by refusing them
+    calls = {}
+    real = bmod.TIERS["t1_name"]
+
+    def picky(family, key, rng, cfg):
+        calls[key] = calls.get(key, 0) + 1
+        n = int(key[1].split("_")[0][1:])           # pool position from clone id "C{n}_0"
+        return None if n in (0, 1) else real(family, key, rng, cfg)
+
+    monkeypatch.setitem(bmod.TIERS, "t1_name", picky)
+    bench = build_benchmark(population, tiny_cfg, log=lambda *a: None)
+    n = tiny_cfg.benchmark.n_anchors
+    pool_head = bench.anchors
+    assert bench.tier_anchors["t0_clean"] == pool_head and len(pool_head) == n
+    t1 = bench.tier_anchors["t1_name"]
+    assert pool_head[0] not in t1 and pool_head[1] not in t1
+    assert t1[:n - 2] == pool_head[2:] and len(t1) == n       # replaced from the pool tail
+    assert bench.tier_skipped["t1_name"] == 2
+    t1_trees = {q.query[0] for q in bench.queries if q.tier == "t1_name"}
+    clones_t1 = [p for p in bench.people if p.tree_id in t1_trees]
+    assert len(clones_t1) == len({(p.tree_id, p.person_id) for p in clones_t1})   # no skipped clones kept
+    assert all(q.perturbation for q in bench.queries)

@@ -39,6 +39,7 @@ class DataConfig:
 class BenchmarkConfig:
     out_dir: str = "data/benchmarks/default"
     n_anchors: int = 200                 # anchors per tier
+    pool_factor: float = 3.0             # anchor pool = n_anchors * pool_factor eligible people
     min_fields: int = 3                  # well-documented: dated facts + names present
     min_family: int = 3                  # well-documented: relatives present in the tree
     clone_depth: int = 1                 # 1 = immediate family (parents, spouses, children)

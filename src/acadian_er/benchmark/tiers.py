@@ -2,7 +2,9 @@
 
 Each tier function receives the cloned family {clone key: Personne}, the
 cloned anchor key, a seeded RNG and the benchmark config, and returns a short
-description of what it changed (stored with the query). Relatives' copies of
+description of what it changed (stored with the query), or None when the perturbation
+cannot change this anchor (the family is then left untouched and the anchor is skipped
+for the tier; see `build.py`). Relatives' copies of
 the anchor's name / birth year (`Proche`, `Mariage`) are kept consistent.
 
   t0_clean          unperturbed clone (control: upper bound for every method)
@@ -55,7 +57,7 @@ def _remove(family: Family, keys: set[Cle]) -> None:
         q.mariages = [m for m in q.mariages if m.get("conjoint_id") not in gone]
 
 
-def t0_clean(family: Family, anchor: Cle, rng: random.Random, cfg: BenchmarkConfig) -> str:
+def t0_clean(family: Family, anchor: Cle, rng: random.Random, cfg: BenchmarkConfig) -> str | None:
     return "none"
 
 
@@ -67,7 +69,7 @@ def _dit_is_given_name(dit: str, given: list[str]) -> bool:
     return d in CANONIQUES_PRENOM or any(o.startswith(d) for o in own if len(d) >= 3)
 
 
-def t1_name(family: Family, anchor: Cle, rng: random.Random, cfg: BenchmarkConfig) -> str:
+def t1_name(family: Family, anchor: Cle, rng: random.Random, cfg: BenchmarkConfig) -> str | None:
     """Name as another tree records it.
 
     A dit is usually the name the person went by, and other trees often record only that
@@ -98,11 +100,13 @@ def t1_name(family: Family, anchor: Cle, rng: random.Random, cfg: BenchmarkConfi
             g = " ".join(new)
             _rename(family, anchor, f"{g} {surname}", g, surname)
             return f"given-name variant {name!r} -> {new[i]!r}"
-    return "no name perturbation possible"
+    return None
 
 
-def t2_dates(family: Family, anchor: Cle, rng: random.Random, cfg: BenchmarkConfig) -> str:
+def t2_dates(family: Family, anchor: Cle, rng: random.Random, cfg: BenchmarkConfig) -> str | None:
     p = family[anchor]
+    if not any(p.faits.get(f) for f in DATED) and not any(m.get("annee") for m in p.mariages):
+        return None
     changes = []
     for fact in DATED:
         if not p.faits.get(fact):
@@ -127,12 +131,14 @@ def t2_dates(family: Family, anchor: Cle, rng: random.Random, cfg: BenchmarkConf
         for x in q.parents + q.enfants + q.conjoints:
             if x.get("person_id") == anchor[1]:
                 x["naissance"] = birth
-    return ", ".join(changes) or "no dates to perturb"
+    return ", ".join(changes)
 
 
-def t3_parent_names(family: Family, anchor: Cle, rng: random.Random, cfg: BenchmarkConfig) -> str:
+def t3_parent_names(family: Family, anchor: Cle, rng: random.Random, cfg: BenchmarkConfig) -> str | None:
     roles = proches_par_role(family[anchor], indexer(family.values()))
-    parents = roles["pere"] + roles["mere"] + roles["parents_inconnus"]
+    parents = [q for q in roles["pere"] + roles["mere"] + roles["parents_inconnus"] if q.nom_complet]
+    if not parents:
+        return None
     for q in parents:
         _rename(family, cle(q), "", "", "")
     for x in family[anchor].parents:    # also parents outside the clone (none at depth >= 1)
@@ -140,20 +146,22 @@ def t3_parent_names(family: Family, anchor: Cle, rng: random.Random, cfg: Benchm
     return f"{len(parents)} parent name(s) removed"
 
 
-def t4_neighbourhood(family: Family, anchor: Cle, rng: random.Random, cfg: BenchmarkConfig) -> str:
+def t4_neighbourhood(family: Family, anchor: Cle, rng: random.Random, cfg: BenchmarkConfig) -> str | None:
     others = sorted(k for k in family if k != anchor)
     n_keep = int(len(others) * cfg.keep_fraction)
+    if n_keep >= len(others):
+        return None
     keep = set(rng.sample(others, n_keep))
     _remove(family, set(others) - keep)
     return f"kept {n_keep}/{len(others)} relatives"
 
 
-def t5_one_line(family: Family, anchor: Cle, rng: random.Random, cfg: BenchmarkConfig) -> str:
+def t5_one_line(family: Family, anchor: Cle, rng: random.Random, cfg: BenchmarkConfig) -> str | None:
     roles = proches_par_role(family[anchor], indexer(family.values()))
     lines = {"paternal": roles["pere"], "maternal": roles["mere"]}
     available = [name for name, ps in lines.items() if ps]
     if len(available) < 2:
-        return "only one parent known: no line removed"
+        return None
     kept = rng.choice(available)
     dropped = lines["maternal" if kept == "paternal" else "paternal"]
     # drop the other parent and everyone reachable only through them
@@ -170,7 +178,7 @@ def t5_one_line(family: Family, anchor: Cle, rng: random.Random, cfg: BenchmarkC
     return f"kept {kept} line, removed {len(drop)} person(s)"
 
 
-TIERS: dict[str, Callable[[Family, Cle, random.Random, BenchmarkConfig], str]] = {
+TIERS: dict[str, Callable[[Family, Cle, random.Random, BenchmarkConfig], str | None]] = {
     "t0_clean": t0_clean,
     "t1_name": t1_name,
     "t2_dates": t2_dates,

@@ -36,6 +36,9 @@ uv run python scripts/audit_real_data.py --config configs/rq1_webtrees.yaml   # 
    when the alias really is a surname. This changes the research design (RESEARCH_DESIGN.md
    tier table). **Decided and implemented (2026-12-14, Step 3.1); the RQ1 benchmark must
    be rebuilt.**
+   - 2026-12-17: tiers now use only anchors their perturbation can change (49 of 200 t1
+     queries were unperturbed copies of t0). Each tier walks a shared seeded anchor pool
+     and skips non-applicable anchors; `benchmark.json` records anchors and skips per tier.
    - The user's intent for dits (2026-11-26): a dit is an aka, and a person may be known
      **only** by their dit name in another tree, sometimes with no proper given name at all.
      The surname reading came from the library's assumption (classic Acadian surname dits),

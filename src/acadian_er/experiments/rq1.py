@@ -42,7 +42,8 @@ def _training_graph(bench: Benchmark, cfg: Config) -> tuple[FamilyGraph, set[Cle
     """Training uses the population WITHOUT clones; benchmark anchors are never anchors."""
     clone_trees = set(bench.clone_trees)
     population = [p for p in bench.people if p.tree_id not in clone_trees]
-    return build_graph(population, cfg.features), set(bench.anchors)
+    anchors = set(bench.anchors).union(*bench.tier_anchors.values())   # every tier's anchors
+    return build_graph(population, cfg.features), anchors
 
 
 def stage_train(cfg: Config, bench: Benchmark | None = None, log=print) -> dict[int, TrainedEncoder]:
