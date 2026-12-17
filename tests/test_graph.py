@@ -48,3 +48,20 @@ def test_edge_drop_is_symmetric(population, tiny_cfg):
     ei = batch.edge_index.numpy()
     edges = set(zip(ei[0], ei[1]))
     assert all((d, s) in edges for s, d in edges)
+
+
+def test_generic_place_tokens_ignored_specific_village_kept(tiny_cfg):
+    from genealogie_acadienne import Personne
+    enc = FeatureEncoder(tiny_cfg.features)
+    place = enc.blocks["place"]
+
+    def vec(lieu):
+        p = Personne(tree_id=1, person_id="x", nom_complet="Jean Test", nom_norm="jean test", sexe="M", faits={})
+        p.lieux = {"BIRT": lieu}
+        return enc.encode(p)[place]
+
+    assert not vec("Nouvelle-Écosse, Canada").any()
+    assert not vec("Comté de ?, Parish of the Church").any()
+    assert not vec("Nova Scotia, Canada").any()
+    assert vec("Meteghan, Nouvelle-Écosse, Canada").sum() == 1
+    assert np.array_equal(vec("Meteghan, Nouvelle-Écosse, Canada"), vec("Meteghan"))

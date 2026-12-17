@@ -99,7 +99,7 @@ uv run python scripts/audit_real_data.py --config configs/rq1_webtrees.yaml   # 
    rebuild the RQ1 benchmark, and report how often each tier-1
    variant fires: only about 40% of people have two given names, so "dropped first given
    name" cannot apply to most anchors.
-2. Features (`graph/features.py`): set `year_center` near the real median (about 1850–1900
+2. **Done (2026-12-17, branch `feat/real-features`):** generic place tokens are skipped (`GENERIC_PLACE_TOKENS`) and the real configs set `year_center: 1875`. Original note: Features (`graph/features.py`): set `year_center` near the real median (about 1850–1900
    instead of 1750) in the real-data configs. Leave out generic place tokens ("nouvelle",
    "ecosse", "canada", "comte", "?") or keep only the first non-empty level, because
    they dominate the 32-dim hash today. Standardising places through `wt_places` is

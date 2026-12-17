@@ -5,7 +5,7 @@ Blocks (see `FeatureEncoder.blocks`):
   surname  hashed character trigrams of the surname spelling key(s)
   sex      one-hot M / F / unknown
   years    for BIRT, BAPM, DEAT, BURI, first MARR: [present, scaled year]
-  place    hashed tokens of the birth / baptism place
+  place    hashed tokens of the birth / baptism place (generic tokens like "nouvelle" skipped)
 
 Relatives' names are deliberately NOT included: everything about the family
 reaches the model only through graph edges, so k=0 is truly attribute-only.
@@ -24,6 +24,16 @@ from genealogie_acadienne.commun.variantes import cles_noms_famille, cles_prenom
 from ..config import FeatureConfig
 
 YEAR_FACTS = ("BIRT", "BAPM", "DEAT", "BURI", "MARR")
+
+# Generic geography / filler tokens (normalised). On the real data "nouvelle ecosse canada"
+# is in most places and would fill the small place hash; specific villages stay as signal.
+GENERIC_PLACE_TOKENS = frozenset({
+    "nan", "none", "?", "inconnu", "unknown",
+    "nouvelle", "ecosse", "nova", "scotia", "ns", "nouveau", "brunswick", "new", "nb",
+    "canada", "acadie", "france", "usa", "etats", "unis", "quebec",
+    "comte", "county", "co", "province", "paroisse", "parish", "eglise", "church",
+    "baptise", "baptisee", "de", "du", "des", "la", "le", "les", "d", "l", "of", "the",
+})
 
 
 def _h(text: str, dim: int) -> int:
@@ -83,6 +93,8 @@ class FeatureEncoder:
         place = v[b["place"]]
         for fact in ("BIRT", "BAPM"):
             for token in normaliser(p.lieux.get(fact)).split():
+                if token in GENERIC_PLACE_TOKENS:
+                    continue
                 place[_h(token, cfg.place_dim)] = 1.0
         return v
 

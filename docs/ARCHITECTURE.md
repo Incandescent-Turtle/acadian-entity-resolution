@@ -86,7 +86,7 @@ library for this project.
 | library `commun.voisinage` | `liens_de(p)`, `tous_les_liens(index)`, `voisinage(cle, index, k)`, `proches_par_role(p, index)` |
 | library `commun.clonage` | `choisir_bien_documentees(index, n, rng, ...)`, `cloner_famille(depart, index, tree_id, prefixe, profondeur)` |
 | library `commun.variantes` / `dates` | `cle_prenom`, `cle_nom_famille`, `cles_prenoms`; `analyser_date`, `decaler_date`, `ecart_annees` |
-| `graph` | `build_graph(people, FeatureConfig) -> FamilyGraph` (PyG `Data(x, edge_index, edge_type)` + CSR); `ego_batch(graph, centres, k) -> EgoBatch` |
+| `graph` | `build_graph(people, FeatureConfig) -> FamilyGraph` (PyG `Data(x, edge_index, edge_type)` + CSR; place features skip generic tokens, `GENERIC_PLACE_TOKENS`); `ego_batch(graph, centres, k) -> EgoBatch` |
 | `benchmark` | `build_benchmark(population, cfg) -> Benchmark(people, queries, anchors, clone_trees)`; `Query(tier, query, target, candidates, perturbation)` |
 | `baselines` / `experiments.rq1.RGCNRanker` | `Ranker.score(query, candidates) -> np.ndarray` (higher = more likely the same) |
 | `model` | `RGCNEncoder(in_dim, num_relations, k, ModelConfig)`; `train_encoder(graph, k, cfg, exclude)`; `embed(enc, graph, keys, cfg)` |

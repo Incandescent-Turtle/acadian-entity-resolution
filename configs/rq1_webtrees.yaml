@@ -26,6 +26,9 @@ train:
   anchors_per_epoch: 20000
   device: auto
 
+features:
+  year_center: 1875         # real median year is about 1895 (synthetic default: 1750)
+
 text_embedding:
   st_model: sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2
   st_device: auto
