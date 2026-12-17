@@ -9,7 +9,12 @@ of the data. Keep it about the data only: no project code, methods or results.
 
 All numbers were measured directly on the tables of the dump `webtree-testing.sql`
 (MariaDB, 317 MB, sha256 `e050c18a6d4b8a90…`) in November 2026. A newer dump may differ;
-the checks at the end show how to verify the most important points.
+the checks at the end show how to verify the most important points. Counts marked
+"kept trees" were measured in December 2026 on the 140,045 people outside the excluded trees.
+
+The library keeps a catalogue of every known data problem, with counts, the check in
+`genealogie-erreurs` (`pipeline/trouver_erreurs.py`) that finds it, and where the loader fixes
+it: `../genealogie-acadienne/documents/problemes_donnees.md` (French).
 
 ## What it is
 - One WebTrees install, 69 trees (`wt_gedcom`) with 149,553 individuals. Most trees are named
@@ -111,25 +116,55 @@ If HANKINSON is kept, every HARRINGTON person has a perfect duplicate; these are
     "(dit Jasmin)". Question marks mark doubt ("McDcollt (?)").
 - Expect English and French forms of the same name across trees (Marie/Mary, Henri/Harry)
   and surname spelling variants (Comeau/Comeaux, Doucet/Doucette).
+- **Placeholders stand in for unknown names** (kept trees): `@N.N.` for an unknown surname
+  (440 people) and `@P.N.` for an unknown given name (351). They are written into `n_full`
+  too, so a normalised full name reads "marie n n" or "p n saulnier"; 83 such names recur in
+  several trees (350 people) and look like shared names. Another 675 given names are stand-ins
+  rather than names ("anonyme" 657, "Unknown", "?").
+- Inside one tree, 872 groups (about 1,760 people) share a normalised name and a birth year;
+  only 22 of these groups share parents, so most are different people with the same name.
 
 ## Dates and events
 - Dates follow standard GEDCOM (English month abbreviations, `ABT`/`BEF`/`AFT`/`BET`). The few
   odd ones (0.3%) are mostly alternatives ("22 AUG 1892 OR 25 AUG 1892", "1706 OR 1707") or
-  a day and month with no year. 8 Julian dates, no dual dating (1745/46).
+  a day and month with no year. 8 Julian dates, no dual dating (1745/46). Kept trees: 314 of
+  131,064 dated event lines are odd: 249 "A OR B" (plus 190 marriage dates), 40 day and month
+  without year, 7 Julian, 13 typos ("12 OCR 1888", "APRÈS 1950"), 4 like "19??".
 - **The data is mostly recent:** median event year 1895, 90th percentile 1949, a few in the
-  2000s (living people may be present). A few years are typos (150, 2977).
+  2000s (living people may be present). A few years are typos (150, 196, 1014, 2935, 2977).
 - Fill rates: birth on 50% of records (45% dated), baptism 24%, burial 9%, `CHR` almost
   never. `1 DEAT` is on **every** record but dated on only 14%: a bare `DEAT` just means
   "deceased". Marriage is on 96% of families, dated on 53%.
 - `1 EVEN` on 73% of records is not a real event: mostly `TYPE ChildParent` (61k) and
   `EVEN LEGITIMATE_CHILD` (47k), leftovers of the software the trees were exported from.
-  A few are meaningful (`BirthIlleg` 263, `Annulment` 33, `Stillborn` 23).
+  A few are meaningful (`BirthIlleg` 263, `Annulment` 33, `Stillborn` 23). For 264 people in
+  the kept trees (`BirthIlleg` 241, `Stillborn` 21, `Birth-Covt` 2) that `EVEN` holds the only
+  birth date and place: there is no `BIRT`. About 2,200 `EVEN TYPE Note` carry a date and place
+  (residences, moves).
+- **Dates that contradict each other** (kept trees; data entry errors, useful as evidence
+  against a match). Counts from `genealogie-erreurs`: birth after death 26; baptism before birth
+  9 (and 3 baptisms written in the birth place); burial before death 47; age over 120: 7; child
+  born before a parent 25; parent under 15 at a birth 101; mother over 50: 149; father over 70:
+  53; child born after a parent's death 117; married before 12: 88, after 90: 13. Details and
+  how each is found: the library catalogue.
 
 ## Places
 - Free-text `PLAC`, comma-separated, 1–9 levels; 11,519 distinct strings. The same place is
   written in many forms: "Meteghan, comté de Digby, Nouvelle-Écosse" vs
   "?, , , , CANADA, Meteghan, Nouvelle-Écosse".
 - Filled on only 20–30% of events.
+- **Some `PLAC` values are not (only) places.** Annotations are written into the place,
+  usually as its first comma-separated part:
+  - Birth places (about 2,400 of 39,500 filled, 6%) often hold the baptism date instead:
+    "baptisé le 17 nov 1913, Doucetteville, comté de Digby, Nouvelle-Écosse, Canada", or only
+    "baptisé le 5 mai 1864". Misspelt too ("baptsée", "baptsié"), sometimes with "né hier" or
+    "âgée de 4 jours".
+  - Baptism places (rarer, under 1,000) hold ages and other notes: "âgé de 3 mois et 20 jours,
+    Plympton…", "né le 30 nov 1855, paroisse St. Michel (Wedgeport)…", "cérémonies supplées
+    le 6 février 1883…", Latin from the register ("(die 14 … mensis natum)").
+  - So the text of a place can carry a date that is not in the event's `DATE`. Anything that
+    reads the place text (place matching, text embeddings, prompts) sees it, and changing a
+    record's dates does not change it. Drop such annotations before using places.
 - `wt_places` is a per-tree place hierarchy; `wt_place_location` has coordinates for 74% of
   its rows. Both could help standardise places.
 - The most common places are in southwestern Nova Scotia (Sainte-Anne-du-Ruisseau,
@@ -140,6 +175,10 @@ If HANKINSON is kept, every HARRINGTON person has a perfect duplicate; these are
 - At most one `FAMC` per person; `PEDI` is `birth` except 9 `adopted`.
 - 61,681 families; 27,542 have no children (couple only), about 2,400 lack one spouse.
   8 same-sex and 13 unknown-sex couples are most likely entry errors.
+- Raw link errors (kept trees): 1 person is their own parent. Spouse roles disagree with sex in
+  a few families (37, counting unknown sex). 401 families have no husband and 1,854 no wife; 9
+  families have neither, with an empty string, not NULL, in both spouse columns (so a naive
+  "husband = wife" test finds them). 4,518 people married more than once (up to 5).
 - Families are small in each tree: in a sample of 3,000 people, the family within two links
   (parents, children, spouses, and theirs) had a median of 11 people (max 106).
 
@@ -150,7 +189,16 @@ If HANKINSON is kept, every HARRINGTON person has a perfect duplicate; these are
   register, Placide Gaudet, Stephen White's *Dictionnaire*.
 - One "source", **"My Assumption, personnel du Centre acadien"** (12k citations), is the
   staff's own inference, not a document. Facts cited only to it are weaker.
-- 117k notes in `wt_other`; unexplored.
+- 117k notes in `wt_other` (113,600 in the kept trees). **63% are import logs**, not genealogy:
+  they start "Records not imported into INDI/FAM/…" and list the tags the import dropped. Filter
+  them out before using notes for anything. The rest are mostly register or book citations in
+  prose, ages and date details; notes that say two records are the same person are rare (well
+  under 1%).
+- 63% of source records (4,388 of 6,978) are never cited.
+- People in different trees often cite the same source and page for the same event (1,639
+  groups; 696 pairs of records also share the event's date). Pages are coarse ("p. 12"), so a
+  shared citation suggests, but does not prove, the same person.
+- Every event with an `ADDR` block (12,327) also has a `PLAC`; the address only repeats it.
 
 ## How much the trees overlap
 Without the excluded trees (about 140,000 people):
