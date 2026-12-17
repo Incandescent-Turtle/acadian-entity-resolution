@@ -115,6 +115,7 @@ class BackendConfig:
     seed: int | None = 0
     timeout_s: float = 120.0
     json_mode: bool = True
+    num_ctx: int | None = None               # ollama context window in tokens (its default is small)
 
 
 @dataclass

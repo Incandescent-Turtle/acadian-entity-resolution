@@ -84,6 +84,22 @@ def test_http_backends_request_shape(monkeypatch):
     assert h2["Authorization"] == "Bearer secret"
 
 
+def test_ollama_num_ctx_sent_and_truncation_detected(monkeypatch):
+    sent = []
+
+    def fake_post(url, json=None, headers=None, timeout=None):
+        sent.append(json)
+        body = {"message": {"content": "{}"}, "prompt_eval_count": 4096 if len(sent) > 1 else 100}
+        return httpx.Response(200, json=body, request=httpx.Request("POST", url))
+
+    monkeypatch.setattr(httpx, "post", fake_post)
+    be = OllamaBackend(BackendConfig(kind="ollama", model="m", base_url="http://h:1", num_ctx=4096))
+    be.complete("s", "u")
+    assert sent[0]["options"]["num_ctx"] == 4096
+    with pytest.raises(RuntimeError, match="context window"):
+        be.complete("s", "u")
+
+
 def test_labels_roundtrip_and_validation(tmp_path):
     pairs = [LabelledPair("p1", 1, "I1", 2, "I9", "match", "rm"), LabelledPair("p2", 1, "I2", 3, "I4")]
     path = write_labels(pairs, tmp_path / "l.jsonl")

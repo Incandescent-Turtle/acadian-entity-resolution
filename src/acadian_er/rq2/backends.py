@@ -82,6 +82,8 @@ class OllamaBackend:
         options = {"temperature": self.cfg.temperature}
         if self.cfg.seed is not None:
             options["seed"] = self.cfg.seed
+        if self.cfg.num_ctx:
+            options["num_ctx"] = self.cfg.num_ctx
         body = {"model": self.cfg.model, "stream": False, "options": options,
                 "messages": [{"role": "system", "content": system},
                              {"role": "user", "content": user}]}
@@ -89,7 +91,14 @@ class OllamaBackend:
             body["format"] = "json"
         r = httpx.post(f"{self.url}/api/chat", json=body, timeout=self.cfg.timeout_s)
         r.raise_for_status()
-        return r.json()["message"]["content"]
+        data = r.json()
+        # Ollama silently truncates prompts longer than the context window; never let that
+        # pass, it would change what the model saw.
+        used = data.get("prompt_eval_count")
+        if self.cfg.num_ctx and used is not None and used >= self.cfg.num_ctx:
+            raise RuntimeError(f"prompt filled the whole context window ({used} >= num_ctx "
+                               f"{self.cfg.num_ctx}); it was probably truncated. Raise num_ctx.")
+        return data["message"]["content"]
 
 
 class OpenAICompatBackend:
