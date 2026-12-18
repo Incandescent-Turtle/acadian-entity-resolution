@@ -31,7 +31,7 @@ See `docs/RESEARCH_DESIGN.md` for the full design and `docs/ARCHITECTURE.md` for
   The snapshot was rebuilt with that loader and both RQ1 runs (`rq1_webtrees`,
   `rq1_webtrees_depth2`) were run on it (results in `results/`, ~14 min each on the GTX 1060).
   Still open: bootstrap CIs and failure cases for RQ1, decisions 1.3 (RQ2 pair sources) and
-  1.4 (sources/notes), and the RQ2 models. Phonetic baselines: ADR 0010.
+  1.4 (sources/notes), and the RQ2 models. Phonetic baselines (not RQ1): ADR 0010. Old method as criteria_own/criteria_family: ADR 0011.
 
 ## Commands
 ```bash

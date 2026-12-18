@@ -14,8 +14,9 @@ would be muddied.
   - marriage dates and places.
 - It does **not** use relatives' names, spouse names, or the number of relatives.
 - Family information enters only through graph edges (R-GCN) or the 2-hop context (RQ2).
-- `exact_name` is the exception: it is the old method as-is, and its `comparer` uses
-  parents' and children's names.
+- The old criteria method has no exception any more: it is run twice, `criteria_own`
+  (k=0 equivalent, own facts only) and `criteria_family` (as-is, uses relatives' and
+  spouses' names). See ADR 0011.
 
 **Consequences.**
 - Clean ablations, enforced by `tests/test_graph.py::test_features_ignore_relatives`

@@ -62,8 +62,8 @@ Run RQ1 with both `rq1_webtrees.yaml` (immediate family cloned, main result) and
 `rq1_webtrees_depth2.yaml` (2-hop neighbourhood cloned, sensitivity analysis) and
 report both (ADR 0009). They share the seed, so they use the same anchors.
 
-Choose methods with `rq1.methods`, from `exact_name`, `soundex`, `daitch_mokotoff`, `fonem`,
-`double_metaphone`, `tfidf`, `sentence_transformer` and `rgcn_k0|1|2`. The sentence-transformer model is downloaded from Hugging Face on
+Choose methods with `rq1.methods`, from `criteria_own`, `criteria_family` (`exact_name` is the
+old name of `criteria_family`), `tfidf`, `sentence_transformer` and `rgcn_k0|1|2`. The sentence-transformer model is downloaded from Hugging Face on
 first use.
 
 ### Confidence intervals and failure cases
@@ -72,7 +72,7 @@ first use.
 resampled with replacement within each tier (and over all tiers for `all`), `rq1.bootstrap_resamples`
 times (default 2000; 0 turns the CIs off), RNG seeded from `seed` and the tier. 95% percentile
 intervals. The same resampled queries are used for every method, so the differences are paired:
-rgcn_k1−k0, k2−k0, k2−k1, tfidf−k2, sentence_transformer−k2, exact_name−k2 (MRR; `excludes_zero`
+rgcn_k1−k0, k2−k0, k2−k1, tfidf−k2, sentence_transformer−k2, criteria_family−criteria_own, criteria_own−k0, criteria_family−k2 (MRR; `excludes_zero`
 says whether the interval excludes 0). A missing target counts as 0 reciprocal rank.
 
 To get them for an existing run without ranking or training again (reads `per_query.csv`):
@@ -128,7 +128,7 @@ Labelled pair format (one JSON object per line):
 ```json
 {"pair_id": "p0001", "tree_a": 12, "id_a": "I345", "tree_b": 40, "id_b": "I77",
  "label": "match", "labeller": "RM", "notes": "same parents, baptism 2 days apart",
- "source": "exact_name top-3"}
+ "source": "criteria_family top-3"}
 ```
 
 | Output (`results/<name>/rq2/`) | Content |

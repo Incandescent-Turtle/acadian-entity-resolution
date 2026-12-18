@@ -15,3 +15,4 @@ consequences. Status is *accepted* unless marked otherwise.
 | [0008](0008-rq2-fact-ids-and-backends.md) | RQ2: fact IDs for evidence, faithfulness by ID + value, OpenAI-compatible backend |
 | [0009](0009-clone-immediate-family.md) | Clone depth: run immediate family (main) and 2 hops (sensitivity) side by side |
 | [0010](0010-phonetic-name-baselines.md) | Phonetic name baselines (Soundex, Daitch-Mokotoff, FONEM, Double Metaphone) via `abydos` |
+| [0011](0011-criteria-own-and-family.md) | The old criteria method twice: `criteria_own` (k=0) and `criteria_family` |

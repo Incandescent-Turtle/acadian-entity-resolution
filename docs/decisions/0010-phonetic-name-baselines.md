@@ -1,5 +1,12 @@
 # 0010 — Phonetic name baselines (Soundex, Daitch-Mokotoff, FONEM, Double Metaphone)
 
+**Update 2026-12-17: not RQ1 methods.** The encoders answer a separate name-matching question
+("RQ0": which encoding matches Acadian names best), answered by `scripts/name_search_eval.py`
+(`results/name_search`). They are removed from `rq1.methods` in the real-data configs
+(`rq1_webtrees*.yaml`); the code stays and `tiny_test.yaml` still runs them. RQ1 compares the
+old criteria method (ADR 0011), text baselines and the R-GCN. The rest of this record is
+unchanged.
+
 **Context.** WebTrees, the software behind the Centre acadien's site, finds similar names
 with Soundex and Daitch-Mokotoff codes. Our attribute baselines (TF-IDF, sentence
 transformer) read the whole record. A name-code baseline answers RQ1 more directly: how far

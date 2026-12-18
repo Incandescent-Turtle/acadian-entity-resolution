@@ -51,8 +51,8 @@ is a miss for every method.
 
 | Method | Information used |
 | --- | --- |
-| `exact_name` | the old repo's method: exact normalised-name pool first, then the number of concordant criteria from `comparer` (birth, baptism, death, burial, marriage, parents, children). Uses relatives' names, as the old method does |
-| `soundex`, `daitch_mokotoff`, `fonem`, `double_metaphone` | attribute-only, name only: phonetic codes (`abydos`) of the surname (dit aliases included) and given names; score = surname-code match + Jaccard of given-name codes. Shows what name evidence alone does, and how the site's own Soundex search fares (ADR 0010) |
+| `criteria_own` | the old repo's method, k=0 equivalent: exact normalised-name pool first, then the number of the person's own concordant criteria (birth, baptism, death, burial). No marriage (spouse names), parents or children (ADR 0011) |
+| `criteria_family` | the old method as-is: the same, plus marriage, parents and children (relatives' names). Pairs with `rgcn_k1/2` |
 | `tfidf` | attribute-only: char 2–4-gram TF-IDF of the record written out as text |
 | `sentence_transformer` | attribute-only: a pretrained multilingual sentence model on the same text |
 | `rgcn_k0` | the R-GCN with zero hops: attribute features only (same model and training as k=1/2) |
@@ -120,8 +120,10 @@ candidate-list size.
   blocking miss is everyone's miss. This is reported but can hide differences.
 - **Anchor selection bias.** Anchors are well-documented people by construction. Results
   may not transfer to sparse records, which are the common case.
-- **The `exact_name` baseline is not attribute-only.** It compares parents' and
-  children's names, as the old method does. It's the practical baseline, not the k=0 ablation.
+- **`criteria_family` is not attribute-only.** It compares spouses', parents' and
+  children's names, as the old method does. `criteria_own` is its k=0 ablation (ADR 0011).
+- **Phonetic encoders are not RQ1 methods.** They answer a separate name-matching question
+  (ADR 0010), not whether family structure helps.
 - **Leakage between clone and original.** The original stays in the graph, and the
   clone's relatives are copies of the original's relatives. A method could match
   relatives rather than the person. That is the intended signal, but tiers 3–5 control
