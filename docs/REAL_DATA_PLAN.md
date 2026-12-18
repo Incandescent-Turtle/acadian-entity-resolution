@@ -52,7 +52,9 @@ uv run python scripts/audit_real_data.py --config configs/rq1_webtrees.yaml   # 
      name (DATASET_NOTES), so old-method pairs are all name-easy. A good mix also needs
      ranker pairs with differing names, and some random same-surname pairs as clear
      non-matches; aim for roughly 40–50% matches among 150–200 labelled pairs, and record
-     each pair's source. Still a **decision**.
+     each pair's source. **Decided (2026-12-17): five sources, ~170 pairs, candidates from
+     own-facts rankers only; models: Jellyfish-8B and a general 7–8B model locally, plus a hosted
+     model. Details: `RQ2_PLAN.md`.**
    - *RQ2 points discussed with the user (2026-12-14), not yet decided:* labels are made with
      the whole tree visible, which can favour k=2, so record per label whether family was
      decisive, and ideally have a second labeller (e.g. someone at the Centre acadien) label
