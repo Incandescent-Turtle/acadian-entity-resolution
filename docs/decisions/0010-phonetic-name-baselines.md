@@ -1,6 +1,6 @@
 # 0010 — Phonetic name baselines (Soundex, Daitch-Mokotoff, FONEM, Double Metaphone)
 
-**Update 2026-12-17: RQ1, part 1 (the name step of the old method), not a ranker in part 2.**
+**Update 2026-12-17: RQ1, part 1 (preliminary to the retrieval comparison: the name step of the old method), not a ranker in part 2.**
 The encoders are studied as the analysis of how the old method finds candidates by name:
 exact names vs the library's variant keys vs Soundex / Daitch-Mokotoff / FONEM / Double
 Metaphone (`scripts/name_search_eval.py`, `results/name_search`). They are no longer scored as
