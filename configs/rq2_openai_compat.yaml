@@ -13,11 +13,19 @@ rq2:
     kind: openai_compat
     # OpenRouter:
     base_url: https://openrouter.ai/api/v1
-    model: qwen/qwen-2.5-72b-instruct
+    model: openai/gpt-4.1-mini
     api_key_env: OPENROUTER_API_KEY
     # Cluster (example): base_url: http://<node>:8000/v1 ; model: <served model name> ; api_key_env: CLUSTER_API_KEY
     temperature: 0.0
     seed: 0
     json_mode: true
-  ks: [0, 2]
+  ks: [0, 1, 2, 3]
   labels_path: data/rq2/labelled_pairs.jsonl
+  candidates_out: data/rq2/candidates_to_label.jsonl
+  candidate_sources:       # pair sources in order; a shortfall passes to the next ones
+    - {name: shared_citation, quota: 40}
+    - {name: tfidf_names_differ, quota: 50}
+    - {name: old_method, quota: 30}
+    - {name: same_name_year_diff_parents, quota: 30}
+    - {name: random_same_surname, quota: 20}
+    - {name: tfidf_family_only, quota: 20}

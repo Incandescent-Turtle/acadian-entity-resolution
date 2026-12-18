@@ -6,13 +6,14 @@ from __future__ import annotations
 from .context import PairContext
 
 SYSTEM = """You are an expert in Acadian genealogy helping to find duplicate people \
-across family trees. Two records, A and B, come from different trees. Decide \
+across family trees. Two records, A and B, come from the same tree or from two different trees. Decide \
 whether they describe the SAME real person.
 
 Spelling varies a lot: Marie/Mary, Comeau/Comeaux, a first given name may be \
 dropped ("Marie Louise" vs "Louise"), and "dit" names are aliases or alternative \
 surnames. Dates may be approximate (ABT = about). Missing information is not \
-evidence against a match.
+evidence against a match. The fact [name_comparison] is computed by a program from the two \
+names (identical, variant, subset, phonetic, partial or none); it is not read from a record.
 
 Answer with ONE JSON object and nothing else:
 {"verdict": "match" | "not_match" | "insufficient",

@@ -1,0 +1,21 @@
+# Jellyfish-8B (NECOUDBFM/Jellyfish-8B, CC BY-NC 4.0). The RichardErkhov community GGUF below produced
+# unusable output in our tests (tokenizer pre = smaug-bpe); try mradermacher/Jellyfish-8B-GGUF instead
+# (file Jellyfish-8B.Q4_K_M.gguf) and check its metadata first. Original note:
+#   https://huggingface.co/RichardErkhov/NECOUDBFM_-_Jellyfish-8B-gguf  file Jellyfish-8B.Q4_K_M.gguf
+#   sha256 9993a82a6c6450e60817b02a1f6c3e8fa2620a3ccc2284e9c3384430334d77a0, 4,920,734,464 bytes
+# `ollama pull hf.co/...:Q4_K_M` downloads the file but then fails with "EOF" (Ollama 0.40),
+# so download the .gguf next to this file (or point FROM at Ollama's blob of that sha256) and run
+#   ollama create jellyfish-8b -f configs/ollama/Jellyfish-8B.Modelfile
+FROM ./Jellyfish-8B.Q4_K_M.gguf
+TEMPLATE """{{ if .System }}<|start_header_id|>system<|end_header_id|>
+
+{{ .System }}<|eot_id|>{{ end }}<|start_header_id|>user<|end_header_id|>
+
+{{ .Prompt }}<|eot_id|><|start_header_id|>assistant<|end_header_id|>
+
+"""
+PARAMETER stop "<|eot_id|>"
+PARAMETER stop "<|start_header_id|>"
+PARAMETER stop "<|end_header_id|>"
+PARAMETER num_ctx 8192
+PARAMETER temperature 0

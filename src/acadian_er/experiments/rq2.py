@@ -1,8 +1,7 @@
 """RQ2 stages.
 
-  stage_candidates  propose pairs to hand-label: sample real people, rank their
-                    relaxed-name candidates with an RQ1 method, export the top-n
-                    pairs (label = null) to `rq2.candidates_out`.
+  stage_candidates  propose pairs to hand-label from six sources with quotas
+                    (`rq2.candidate_sources`), label = null, to `rq2.candidates_out`.
   stage_verify      for every labelled pair and every k in `rq2.ks`: build the
                     context, prompt the backend, parse, check faithfulness.
                     Writes results/<name>/rq2/{responses.jsonl, summary.csv, report.md}.
@@ -13,9 +12,11 @@ ground truth, for development and tests only (never mixed with real labels).
 
 from __future__ import annotations
 
+import dataclasses
 import hashlib
 import json
 import random
+from collections import Counter
 from pathlib import Path
 
 import pandas as pd
@@ -28,10 +29,10 @@ from genealogie_acadienne.commun.voisinage import Cle, indexer
 from ..config import Config, seed_everything
 from ..data import load_population
 from ..evaluation.report import markdown_table, write_manifest
+from ..rq2 import sources
 from ..rq2 import (LabelledPair, build_context, build_prompt, check_faithfulness, make_backend,
                    parse_response, read_labels, verification_metrics, write_labels)
 from ..rq2.backends import LLMBackend
-from .rq1 import make_ranker
 
 
 def rq2_dir(cfg: Config) -> Path:
@@ -42,30 +43,108 @@ def _ordered(a: Cle, b: Cle) -> tuple[Cle, Cle]:
     return (a, b) if a <= b else (b, a)
 
 
-def stage_candidates(cfg: Config, log=print) -> list[LabelledPair]:
+def load_citation_pairs(cfg: Config) -> pd.DataFrame:
+    """Same-source/page/fact/date pairs from the Parquet export, through the library."""
+    from genealogie_acadienne.donnees.source_parquet import TABLES_PAR_DEFAUT, ouvrir_connexion
+    from genealogie_acadienne.pipeline.trouver_erreurs import paires_meme_citation
+
+    with ouvrir_connexion(cfg.data.parquet_dir, tuple(TABLES_PAR_DEFAUT) + ("sources",)) as conn:
+        return paires_meme_citation(conn, memes_arbres=False)  # same-tree shared citations are mostly siblings and spouses on one register page
+
+
+def load_old_method_pairs(cfg: Config) -> pd.DataFrame:
+    return pd.read_parquet(Path(cfg.data.parquet_dir) / "person_comparisons.parquet")
+
+
+def stage_candidates(cfg: Config, log=print, people: list[Personne] | None = None,
+                     citation_pairs: pd.DataFrame | None = None,
+                     old_pairs: pd.DataFrame | None = None) -> list[LabelledPair]:
+    """Six pair sources with quotas (see `rq2.sources`). `citation_pairs` / `old_pairs` default
+    to the Parquet export when `data.source` is `snapshot`, and to nothing for synthetic data."""
     seed_everything(cfg.seed)
     rc = cfg.rq2
-    people = load_population(cfg)
-    index = IndexCandidats(people)
-    rng = random.Random(cfg.seed)
-    queries = rng.sample(sorted(index.personnes), min(rc.n_queries, len(index.personnes)))
-    cands = {q: index.candidats(index.personnes[q]) for q in queries}
-    cands = {q: c for q, c in cands.items() if c}
-    needed = sorted(set(cands) | {c for cs in cands.values() for c in cs})
-    ranker = make_ranker(rc.candidate_method, cfg, people, needed)
-    seen, pairs = set(), []
-    for q, cs in cands.items():
-        scores = ranker.score(q, cs)
-        for _, c in sorted(zip(scores.tolist(), cs), key=lambda t: (-t[0], t[1]))[: rc.top_n]:
-            a, b = _ordered(q, c)
-            if (a, b) in seen:
-                continue
-            seen.add((a, b))
-            pairs.append(LabelledPair(f"p{len(pairs) + 1:04d}", a[0], a[1], b[0], b[1],
-                                      source=f"{rc.candidate_method} top-{rc.top_n}"))
+    if Path(rc.candidates_out).exists():
+        raise SystemExit(f"{rc.candidates_out} already exists and is FROZEN as the labelled set "
+                         "(labels are keyed to it). Move it aside to regenerate.")
+    people = people if people is not None else load_population(cfg)
+    index = indexer(people)
+    real = cfg.data.source == "snapshot"
+    if citation_pairs is None and real:
+        citation_pairs = load_citation_pairs(cfg)
+    if old_pairs is None and real:
+        old_pairs = load_old_method_pairs(cfg)
+    wanted = {s.name for s in rc.candidate_sources}
+    pools: dict[str, list] = {}
+    if "shared_citation" in wanted and citation_pairs is not None:
+        pools["shared_citation"] = sources.pool_shared_citation(index, citation_pairs)
+    if "tfidf_names_differ" in wanted:
+        pools["tfidf_names_differ"] = sources.pool_tfidf_names_differ(
+            people, random.Random(f"{cfg.seed}/tfidf_queries"), rc.n_queries, rc.top_n)
+    if "old_method" in wanted and old_pairs is not None:
+        pools["old_method"] = sources.pool_old_method(index, old_pairs, rc.old_method_min_criteria)
+    if "same_name_year_diff_parents" in wanted:
+        pools["same_name_year_diff_parents"] = sources.pool_same_name_year_diff_parents(people)
+    if "random_same_surname" in wanted:
+        n = 10 * max(s.quota for s in rc.candidate_sources)
+        pools["random_same_surname"] = sources.pool_random_same_surname(
+            people, random.Random(f"{cfg.seed}/surname"), n)
+    if "tfidf_family_only" in wanted:       # same seeded query sample as tfidf_names_differ
+        pools["tfidf_family_only"] = sources.pool_tfidf_family_only(
+            people, random.Random(f"{cfg.seed}/tfidf_queries"), rc.n_queries, rc.top_n)
+    pairs, stats = sources.select_pairs(pools, rc.candidate_sources, cfg.seed)
+    for p in pairs:
+        p.name_relation = sources.name_relation(index[p.a], index[p.b])
     write_labels(pairs, rc.candidates_out)
+    log(f"{'source':30s} {'quota':>5} {'target':>6} {'available':>9} {'proposed':>8} {'kept':>5} {'same-tree':>9}")
+    for s in stats:
+        log(f"{s.name:30s} {s.quota:5d} {s.target:6d} {s.available:9d} {s.proposed:8d} {s.kept:5d} {s.same_tree:9d}")
+    for s in stats:
+        c = Counter(p.name_relation for p in pairs if p.source == s.name)
+        log(f"  name_relation {s.name}: {dict(sorted(c.items()))}")
     log(f"{len(pairs)} candidate pairs written to {rc.candidates_out} (fill in `label`)")
     return pairs
+
+
+def retagged_path(path: str | Path) -> Path:
+    """`x.jsonl` -> `x.retagged.jsonl`, next to the original."""
+    path = Path(path)
+    return path.with_name(f"{path.stem}.retagged{path.suffix}")
+
+
+def retag_pairs(pairs: list[LabelledPair], index: dict[Cle, Personne]) -> tuple[list[LabelledPair], int]:
+    """Copies of `pairs` with `name_relation` recomputed by the graded comparison; every other
+    field (pairs, labels, notes) is untouched. Returns (copies, number of pairs whose people are
+    not in the population; their old tag is kept)."""
+    out, missing = [], 0
+    for p in pairs:
+        q = dataclasses.replace(p)
+        if p.a in index and p.b in index:
+            q.name_relation = sources.name_relation(index[p.a], index[p.b])
+        else:
+            missing += 1
+        out.append(q)
+    return out, missing
+
+
+def stage_retag(cfg: Config, log=print, people: list[Personne] | None = None) -> list[Path]:
+    """Recompute `name_relation` for the frozen candidates file (and the labels file, when it
+    exists) WITHOUT regenerating pairs. Each result goes to a new `<name>.retagged.jsonl` next to
+    its source; the frozen file and the labels are never overwritten."""
+    rc = cfg.rq2
+    people = people if people is not None else load_population(cfg)
+    index = indexer(people)
+    written = []
+    for src in (rc.candidates_out, rc.labels_path):
+        if not Path(src).exists():
+            log(f"  {src}: not found, skipped")
+            continue
+        pairs, missing = retag_pairs(read_labels(src), index)
+        dest = retagged_path(src)
+        write_labels(pairs, dest)
+        c = Counter(p.name_relation for p in pairs)
+        log(f"{src} -> {dest}: {dict(sorted(c.items()))}" + (f" ({missing} pairs not in the population)" if missing else ""))
+        written.append(dest)
+    return written
 
 
 def synthetic_labelled_pairs(cfg: Config, n: int) -> tuple[list[Personne], list[LabelledPair]]:
@@ -82,7 +161,7 @@ def synthetic_labelled_pairs(cfg: Config, n: int) -> tuple[list[Personne], list[
     index = IndexCandidats(pop.personnes)
     negatives = []
     for a, _ in positives:
-        others = [c for c in index.candidats(index.personnes[a])
+        others = [c for c in index.candidats(index.personnes[a], exclure_meme_arbre=True)
                   if pop.identites[c] != pop.identites[a]]
         if others:
             negatives.append(_ordered(a, rng.choice(others)))

@@ -1,0 +1,33 @@
+# RQ2 with a local model through Ollama (a 7B model at 4-bit fits in 6 GB of VRAM).
+#   ollama create jellyfish-8b -f configs/ollama/Jellyfish-8B.Modelfile   # see README
+#   acadian-er rq2-candidates --config configs/rq2_ollama_jellyfish.yaml   # then hand-label
+#   acadian-er rq2 --config configs/rq2_ollama_jellyfish.yaml
+name: rq2_ollama_jellyfish
+seed: 0
+results_dir: results
+
+data:
+  source: snapshot
+  snapshot_dir: data/snapshots/webtrees
+
+rq2:
+  backend:
+    kind: ollama
+    model: jellyfish-8b             # built from configs/ollama/Jellyfish-8B.Modelfile, see README
+    base_url: http://localhost:11434
+    temperature: 0.0
+    seed: 0
+    json_mode: true
+    num_ctx: 8192            # Ollama's default would truncate k=2 contexts; ~0.5 GB of KV cache
+  ks: [0, 1, 2]           # k=3 is hosted-only: prompts exceed the 8k local context (median ~6.5k tokens)
+  labels_path: data/rq2/labelled_pairs.jsonl
+  candidates_out: data/rq2/candidates_to_label.jsonl
+  candidate_sources:       # pair sources in order; a shortfall passes to the next ones
+    - {name: shared_citation, quota: 40}
+    - {name: tfidf_names_differ, quota: 50}
+    - {name: old_method, quota: 30}
+    - {name: same_name_year_diff_parents, quota: 30}
+    - {name: random_same_surname, quota: 20}
+    - {name: tfidf_family_only, quota: 20}
+  n_queries: 300
+  top_n: 3
