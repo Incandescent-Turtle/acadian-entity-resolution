@@ -18,7 +18,8 @@ import pandas as pd
 # (a, b): the difference reported is a - b, on MRR.
 PAIRED_COMPARISONS = [
     ("rgcn_k1", "rgcn_k0"), ("rgcn_k2", "rgcn_k0"), ("rgcn_k2", "rgcn_k1"),
-    ("tfidf", "rgcn_k2"), ("sentence_transformer", "rgcn_k2"), ("exact_name", "rgcn_k2"),
+    ("tfidf", "rgcn_k2"), ("sentence_transformer", "rgcn_k2"),
+    ("criteria_family", "criteria_own"), ("criteria_own", "rgcn_k0"), ("criteria_family", "rgcn_k2"),
 ]
 _KEY = ["query_tree", "query_id", "target_tree", "target_id"]
 

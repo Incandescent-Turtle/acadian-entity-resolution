@@ -22,6 +22,6 @@ rq2:
   ks: [0, 2]
   labels_path: data/rq2/labelled_pairs.jsonl
   candidates_out: data/rq2/candidates_to_label.jsonl
-  candidate_method: exact_name
+  candidate_method: criteria_family
   n_queries: 300
   top_n: 3

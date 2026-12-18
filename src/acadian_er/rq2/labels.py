@@ -4,7 +4,7 @@
    "tree_a": 12, "id_a": "I345", "tree_b": 40, "id_b": "I77",
    "label": "match" | "not_match" | "unsure" | null,     # null = not labelled yet
    "labeller": "initials", "notes": "free text",
-   "source": "exact_name top-3"}                           # how the pair was proposed
+   "source": "criteria_family top-3"}                           # how the pair was proposed
 
 `unsure` pairs are kept but excluded from precision / recall.
 """

@@ -110,7 +110,7 @@ def main() -> None:
         if tier != "t0_clean":
             g = t.groupby("type").agg(
                 n=("type", "size"), mrr_k0=("rgcn_k0", _mrr), mrr_k2=("rgcn_k2", _mrr),
-                mrr_tfidf=("tfidf", _mrr), mrr_exact=("exact_name", _mrr),
+                mrr_tfidf=("tfidf", _mrr), mrr_criteria_family=("criteria_family", _mrr),
                 k2_worse=("k2_minus_k0", lambda s: int((s > 0).sum())),
                 k2_better=("k2_minus_k0", lambda s: int((s < 0).sum())),
                 all_fail=("all_fail", "sum")).reset_index().sort_values("n", ascending=False)

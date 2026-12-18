@@ -102,7 +102,7 @@ class TextEmbeddingConfig:
 @dataclass
 class RQ1Config:
     methods: list[str] = field(default_factory=lambda: [
-        "exact_name", "tfidf", "sentence_transformer", "rgcn_k0", "rgcn_k1", "rgcn_k2"])
+        "criteria_own", "criteria_family", "tfidf", "sentence_transformer", "rgcn_k0", "rgcn_k1", "rgcn_k2"])
     recall_ks: list[int] = field(default_factory=lambda: [5, 10])
     bootstrap_resamples: int = 2000   # query resamples for the 95% CIs (0 = no CIs)
 
@@ -126,7 +126,7 @@ class RQ2Config:
     ks: list[int] = field(default_factory=lambda: [0, 2])
     labels_path: str = "data/rq2/labelled_pairs.jsonl"
     candidates_out: str = "data/rq2/candidates_to_label.jsonl"
-    candidate_method: str = "exact_name"     # RQ1 ranker used to propose pairs
+    candidate_method: str = "criteria_family"     # RQ1 ranker used to propose pairs
     n_queries: int = 300
     top_n: int = 3
     max_pairs: int | None = None
