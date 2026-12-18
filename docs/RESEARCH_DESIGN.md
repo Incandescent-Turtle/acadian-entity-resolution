@@ -122,8 +122,9 @@ candidate-list size.
   may not transfer to sparse records, which are the common case.
 - **`criteria_family` is not attribute-only.** It compares spouses', parents' and
   children's names, as the old method does. `criteria_own` is its k=0 ablation (ADR 0011).
-- **Phonetic encoders are not RQ1 methods.** They answer a separate name-matching question
-  (ADR 0010), not whether family structure helps.
+- **Phonetic encoders are RQ1 part 1, not part 2.** The name-search study (ADR 0010) analyses
+  the name step of the old method; the retrieval table (part 2) compares `criteria_own`,
+  `criteria_family`, the text baselines and R-GCN k=0/1/2.
 - **Leakage between clone and original.** The original stays in the graph, and the
   clone's relatives are copies of the original's relatives. A method could match
   relatives rather than the person. That is the intended signal, but tiers 3–5 control

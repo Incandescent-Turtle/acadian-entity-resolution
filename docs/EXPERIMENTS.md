@@ -87,7 +87,9 @@ rgcn_k0 and where every method has rank > 10 (or the target is not among the can
 the perturbation string, candidate-list size and each method's rank, then a summary by
 perturbation type. It prints only `tree/xref` and perturbation strings. Gitignored.
 
-### Phonetic name codes (ADR 0010)
+### Phonetic name codes: RQ1 part 1, the name step of the old method (ADR 0010)
+
+RQ1 has two parts. Part 1 is this name-search study (how candidates are found by name: exact names, library variant keys, Soundex / Daitch-Mokotoff / FONEM / Double Metaphone). Part 2 is the retrieval table above (`criteria_own`, `criteria_family`, text baselines, R-GCN k=0/1/2); the phonetic encoders are no longer rankers in it.
 
 Two scripts on the real data (the snapshot and `../data/parquet`; each loads the snapshot
 at most once, a few minutes, no GPU). Outputs go to `results/` (gitignored).
