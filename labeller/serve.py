@@ -120,29 +120,39 @@ def _rels(p, index) -> dict[str, list[str]]:
             "Siblings": sibs, "Grandparents": gp}
 
 
-def person_rows(p, tree_names: dict, index: dict) -> list[tuple[str, str]]:
-    """(row label, HTML-escaped value) rows for one person."""
+NO_DATA = '<i style="color:#999">NO DATA</i>'
+
+
+def person_rows(p, tree_names: dict, index: dict, n_marriages: int = 1) -> list[tuple[str, str]]:
+    """(row label, HTML-escaped value) rows for one person.
+
+    The rows are the same for every person, so two people line up side by side: a missing fact
+    shows NO DATA instead of dropping its row. `n_marriages` is the larger marriage count of the
+    two people being shown (at least 1), so marriage rows line up as well.
+    """
     rows = [("Tree / xref", f"{_e(tree_names.get(p.tree_id, p.tree_id))} / {_e(p.person_id)}"),
-            ("Name", _e(p.nom_complet)), ("Sex", _e(p.sexe))]
-    if p.noms_alternatifs:
-        rows.append(("Other names", _e("; ".join(p.noms_alternatifs))))
+            ("Name", _e(p.nom_complet)), ("Sex", _e(p.sexe) or NO_DATA),
+            ("Other names", _e("; ".join(p.noms_alternatifs)) if p.noms_alternatifs else NO_DATA)]
     for k, lab in FACTS:
         d, pl, y = p.dates.get(k), p.lieux.get(k), p.faits.get(k)
-        if d or pl or y:
-            rows.append((lab, _e(" — ".join(x for x in (d or (str(y) if y else ""), pl) if x))))
-    for m in p.mariages:
-        rows.append(("Marriage", _e(" — ".join(x for x in (m.get("conjoint"), m.get("date") or (
-            str(m["annee"]) if m.get("annee") else None), m.get("lieu")) if x))))
+        txt = " — ".join(x for x in (d or (str(y) if y else ""), pl) if x)
+        rows.append((lab, _e(txt) if txt else NO_DATA))
+    for i in range(max(n_marriages, 1)):
+        m = p.mariages[i] if i < len(p.mariages) else None
+        txt = " — ".join(x for x in (m.get("conjoint"), m.get("date") or (
+            str(m["annee"]) if m.get("annee") else None), m.get("lieu")) if x) if m else ""
+        rows.append((f"Marriage {i + 1}" if n_marriages > 1 else "Marriage", _e(txt) if txt else NO_DATA))
     for role, items in _rels(p, index).items():
-        rows.append((role, "<br>".join(items) if items else "—"))
+        rows.append((role, "<br>".join(items) if items else NO_DATA))
     return rows
 
 
 def render_pair(pairs: list[LabelledPair], i: int, people: dict, tree_names: dict) -> str:
     pr = pairs[i]
     pa, pb = people.get(pr.a), people.get(pr.b)
-    ra = person_rows(pa, tree_names, people) if pa else [("Missing", _e(pr.a))]
-    rb = person_rows(pb, tree_names, people) if pb else [("Missing", _e(pr.b))]
+    nm = max(len(pa.mariages) if pa else 0, len(pb.mariages) if pb else 0, 1)
+    ra = person_rows(pa, tree_names, people, nm) if pa else [("Missing", _e(pr.a))]
+    rb = person_rows(pb, tree_names, people, nm) if pb else [("Missing", _e(pr.b))]
     n = max(len(ra), len(rb))
     ra += [("", "")] * (n - len(ra))
     rb += [("", "")] * (n - len(rb))

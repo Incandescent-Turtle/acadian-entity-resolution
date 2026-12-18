@@ -102,3 +102,16 @@ def test_render_is_blind():
     assert "Tree One" in html and "Tree Two" in html
     for hidden in ("same tree", "same_tree", "SECRETSRC", "OTHERSRC", "LEVELX"):
         assert hidden not in html
+
+
+def test_rows_align_when_a_fact_is_missing():
+    a = person(1, "I0", "Jean Alpha")
+    b = person(2, "J0", "Jehan Beta")
+    b.mariages = [{"conjoint": "Anne X", "date": "1720", "lieu": "Beaubassin"},
+                  {"conjoint": "Rose Y", "date": "1730"}]
+    ra = srv.person_rows(a, {}, indexer([a, b]), 2)
+    rb = srv.person_rows(b, {}, indexer([a, b]), 2)
+    assert [r[0] for r in ra] == [r[0] for r in rb]
+    marriages = [v for lab, v in ra if lab.startswith("Marriage")]
+    assert len(marriages) == 2 and all("NO DATA" in v for v in marriages)
+    assert any("NO DATA" in v for lab, v in ra if lab == "Death")
