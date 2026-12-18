@@ -121,8 +121,10 @@ If HANKINSON is kept, every HARRINGTON person has a perfect duplicate; these are
   too, so a normalised full name reads "marie n n" or "p n saulnier"; 83 such names recur in
   several trees (350 people) and look like shared names. Another 675 given names are stand-ins
   rather than names ("anonyme" 657, "Unknown", "?").
-- Inside one tree, 872 groups (about 1,760 people) share a normalised name and a birth year;
-  only 22 of these groups share parents, so most are different people with the same name.
+- Inside one tree, 826 groups of people with real names share a normalised name and a birth
+  year. 803 of them have different known parents, so they are different people with the same name,
+  not duplicates. Only 23 groups are possible duplicates (10 share the parents, 13 include a
+  record with no parents).
 
 ## Dates and events
 - Dates follow standard GEDCOM (English month abbreviations, `ABT`/`BEF`/`AFT`/`BET`). The few
@@ -142,11 +144,12 @@ If HANKINSON is kept, every HARRINGTON person has a perfect duplicate; these are
   birth date and place: there is no `BIRT`. About 2,200 `EVEN TYPE Note` carry a date and place
   (residences, moves).
 - **Dates that contradict each other** (kept trees; data entry errors, useful as evidence
-  against a match). Counts from `genealogie-erreurs`: birth after death 26; baptism before birth
-  9 (and 3 baptisms written in the birth place); burial before death 47; age over 120: 7; child
-  born before a parent 25; parent under 15 at a birth 101; mother over 50: 149; father over 70:
-  53; child born after a parent's death 117; married before 12: 88, after 90: 13. Details and
-  how each is found: the library catalogue.
+  against a match). Counts from `genealogie-erreurs`: birth certainly after death 15; baptism
+  before birth 9 (and 3 baptisms written in the birth place); burial before death 47; age over
+  120: 7. Between parents and children (pairs, then distinct parents): child born before the
+  parent 25 (15); parent under 15 at the birth 101 (63); mother over 50: 149 (80); father over
+  70: 53 (26); child born more than a year after the parent's death 117 (52). Married before 12:
+  88, after 90: 13. Details: the library catalogue.
 
 ## Places
 - Free-text `PLAC`, comma-separated, 1–9 levels; 11,519 distinct strings. The same place is
