@@ -24,7 +24,7 @@ Moving a module is a copy:
 
 ## Moved into the library
 
-All changes are on `package-module`; this repo pins `58f6445`.
+All changes are on `package-module`; the pinned commit is in `pyproject.toml`.
 
 **Model gaps fixed directly in the library** (`f860afa`..`93a34cf`):
 
@@ -46,6 +46,10 @@ All changes are on `package-module`; this repo pins `58f6445`.
 | `benchmark/clone.py` (generic part) | `commun/clonage.py` | `score_documentation`, `taille_famille`, `choisir_bien_documentees`, `cloner_famille` | none |
 | `synthetique.py` | `commun/synthetique.py` | seeded synthetic multi-tree Acadian population with true identities | Its name and place pools and noise rates are assumptions (DATA_MODEL.md). |
 | `instantane.py` | `donnees/instantane.py` | Parquet snapshots; `instantane_depuis_base` (read-only DB export) | Added `pyarrow` to the library's dependencies. |
+
+Later library additions made for this project (name cleaning, the graded comparison `NiveauNom`
+in `commun/variantes.py`, `paires_meme_citation`, `meme_nom_variante` / `cles_nom`) are described in
+ADR 0015 and the library's own documents.
 
 The perturbation tiers stay in this repo (`acadian_er.benchmark.tiers`) because they
 are specific to the study.

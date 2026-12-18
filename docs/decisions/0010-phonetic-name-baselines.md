@@ -1,5 +1,22 @@
 # 0010 — Phonetic name baselines (Soundex, Daitch-Mokotoff, FONEM, Double Metaphone)
 
+**Update 2026-12-18: the "structural" pair set was biased; name-independent sets added.**
+`structural_pairs` picks same-person pairs by IDENTICAL father's and mother's normalised full
+names, which favours trees that write names consistently (59% of its pairs have identical own
+names), so it understates what variant and phonetic keys add. It is now labelled
+"structural_exact_parents (name-selected, biased)". Two sets chosen without any name were added
+(`acadian_er.baselines.name_pairs`, run through `scripts/name_search_eval.py`, results in
+`results/name_search_unbiased`): `shared_citation` (cross-tree records citing the same source
+title, PAGE, event and full date; 160 pairs) and `same_marriage` (cross-tree couples with the same
+full marriage date; the paired persons share sex and birth year and the spouses' birth years agree
+when both are known; 1,576 pairs). Group sizes are capped at 4. Only 31% and 36% of these pairs have
+identical own names. Every encoder is also applied to the father's, mother's and spouse's names.
+On these sets the library keys and the phonetic codes find clearly more matches than exact names
+(both keys: 72% exact to 77% library keys to 80-81% Soundex / DM / Double Metaphone on shared
+citations; 81% to 84% to 85% on marriages), so the earlier "no encoder finds many more" holds only
+for the name-selected set. The sets use no name evidence at all (different parents suggest, never prove, different people: `DATASET_NOTES.md`). They are unlabelled and still noisy (dates can collide by chance). The rest
+of this record is unchanged.
+
 **Update 2026-12-17: RQ1, part 1 (preliminary to the retrieval comparison: the name step of the old method), not a ranker in part 2.**
 The encoders are studied as the analysis of how the old method finds candidates by name:
 exact names vs the library's variant keys vs Soundex / Daitch-Mokotoff / FONEM / Double

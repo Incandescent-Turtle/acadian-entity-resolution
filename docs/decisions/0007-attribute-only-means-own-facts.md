@@ -22,4 +22,4 @@ would be muddied.
 - Clean ablations, enforced by `tests/test_graph.py::test_features_ignore_relatives`
   and `tests/test_baselines_and_metrics.py::test_record_text_is_attribute_only`.
 - The k=0 methods are somewhat weaker than "the record as a genealogist sees it"; this
-  is stated in RESEARCH_DESIGN.md.
+  is stated in `docs/RQ1.md` (methods) and `docs/RQ2.md` (threats).

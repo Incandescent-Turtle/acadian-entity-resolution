@@ -3,11 +3,11 @@
 How `genealogie_acadienne`'s `Personne` maps onto our graph and features, and what
 we **assume** versus what is **confirmed**. The assumptions below were checked against the
 offline export on 2026-11-26 with `scripts/audit_real_data.py` (report in
-`results/audit/audit.md`, not committed); what follows from them is in `REAL_DATA_PLAN.md`.
+`results/audit/audit.md`, not committed); what follows from them is in `PROGRESS.md` and the RQ docs.
 Practical notes on the dataset for future researchers are in `DATASET_NOTES.md`.
 
 Legend:
-- **Confirmed**: read in the library code (`genealogie_acadienne` at `93a34cf`) or its
+- **Confirmed**: read in the library code (`genealogie_acadienne`, `package-module`) or its
   documented statistics.
 - **Assumed**: a guess about the real data, to check once we have access.
 - **Refuted**: an assumption the audit showed to be wrong.
@@ -67,13 +67,13 @@ appears about 4 times. These are **confirmed** (recorded by the user).
 
 | Block | Size (default) | Content |
 | --- | --- | --- |
-| given | 128 | hashed canonical given names (Marie = Mary; dit aliases included) + their character trigrams, L2-normalised |
-| surname | 64 | hashed character trigrams of the surname key(s) (Comeau = Comeaux; dit alias as a second surname) |
+| given | 128 per channel | hashed given-name tokens + their character trigrams (dit aliases included), L2-normalised; one slice per name channel: original spelling, variant-group keys (Marie = Mary), FONEM codes |
+| surname | 64 per channel | hashed character trigrams of the surname tokens (dit alias as a second surname); same three channels (Comeau = Comeaux in the variant channel) |
 | sex | 3 | one-hot M / F / unknown |
-| years | 10 | for BIRT, BAPM, DEAT, BURI, first MARR: present flag + (year − 1750) / 100 |
-| place | 32 | hashed tokens of the birth or baptism place |
+| years | 10 | for BIRT, BAPM, DEAT, BURI, first MARR: present flag + (year − `year_center`) / 100 (`year_center` 1750 by default, 1875 in the real-data configs) |
+| place | 32 | hashed tokens of the birth or baptism place (generic tokens such as "nouvelle", "ecosse", "canada" skipped) |
 
-Relatives' names are **not** features. Family information reaches the model only through
+The channels are set by `features.name_channels` (default all three); a checkpoint trained with a different layout is incompatible. Relatives' names are **not** features. Family information reaches the model only through
 edges, so k=0 is attribute-only.
 
 ## Assumptions about the real data (checked 2026-11-26)

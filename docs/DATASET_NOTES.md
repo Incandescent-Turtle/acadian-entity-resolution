@@ -29,6 +29,10 @@ it: `../genealogie-acadienne/documents/problemes_donnees.md` (French).
   "Same name" means an IDENTICAL normalised full name (`nom_norm`): the old pairing step
   groups by it. So every pair, whatever its `n_criteria`, agrees on surname and given names
   by construction, and the table says nothing about how names vary between records of one person.
+  541 of its pairs have `n_criteria >= 4` (before the HANKINSON/HARRINGTON copies are removed; fewer
+  after). The old method counts 7 criteria: birth, baptism, death and burial (the person's own
+  facts) plus marriage (spouse names), parents and children (relatives' names); the estimated
+  lifespan is not counted.
 - `person_comparisons0` and `person_comparisons1` are older copies of it with the same
   columns (neither is a WebTrees table). `person_comparisons1` (29,980 pairs) has the same
   pairs and values; only `comparison_date` differs. `person_comparisons0` is a partial
@@ -122,9 +126,24 @@ If HANKINSON is kept, every HARRINGTON person has a perfect duplicate; these are
   several trees (350 people) and look like shared names. Another 675 given names are stand-ins
   rather than names ("anonyme" 657, "Unknown", "?").
 - Inside one tree, 826 groups of people with real names share a normalised name and a birth
-  year. 803 of them have different known parents, so they are different people with the same name,
-  not duplicates. Only 23 groups are possible duplicates (10 share the parents, 13 include a
-  record with no parents).
+  year (827 with the cleaned loader, December 2026). 13 include a record with no parents. How many of
+  the others list parents that do not match depends on how parents' names are compared:
+  - by exact normalised name, 742 groups have no parent name in common between any two members;
+  - with the library's name variants (same surname key, and the given-name keys of one parent
+    contained in the other's), 693 groups have no matching parent between any two members.
+  About 50 groups that seem to have different parents by exact name have parents that match as
+  variants. An earlier count (803 groups "with different known parents") used a looser definition
+  and overstated it.
+- **Caveat (the one home for it): different parents suggest, never prove, that two records are
+  different people.** A tree can attach a person to the wrong family, record step-parents or
+  adoptive parents, or misspell a parent beyond the variant tables; and "different parent names" is
+  weaker still, because names are written differently from one record to another. Likewise, a
+  shared citation, a shared marriage date or an identical name suggests, but does not prove, the
+  same person. Other documents link here instead of repeating this.
+- **Parents' names are written differently from one record to another**, inside a tree and across
+  trees: an initial or an extra given name ("J. Ernest Arseneau" / "Ernest Arseneau"), a short form
+  ("Elizabeth" / "Elise Gaudet"), a variant spelling. Compare relatives' names with the name
+  variants, not as exact strings.
 
 ## Dates and events
 - Dates follow standard GEDCOM (English month abbreviations, `ABT`/`BEF`/`AFT`/`BET`). The few
@@ -205,6 +224,10 @@ If HANKINSON is kept, every HARRINGTON person has a perfect duplicate; these are
 - People in different trees often cite the same source and page for the same event (1,639
   groups; 696 pairs of records also share the event's date). Pages are coarse ("p. 12"), so a
   shared citation suggests, but does not prove, the same person.
+- Inside **one** tree, shared citations are mostly not duplicates: people baptised or buried on
+  the same day appear on the same register page. In a seeded draw of 40 record pairs sharing the
+  source title, page, event and date, from any trees (December 2026), 35 were in the same tree,
+  and at least 17 of those 35 were siblings or spouses of each other. Use shared citations across trees.
 
 ## How much the trees overlap
 Without the excluded trees (about 140,000 people):

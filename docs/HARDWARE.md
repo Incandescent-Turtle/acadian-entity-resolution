@@ -14,7 +14,7 @@ Target: an NVIDIA **Pascal** GPU with 6-8 GB (GTX 1060/1070, compute capability
 So we pin **`torch==2.14.1` from the `cu126` index**, and `pyproject.toml` allows
 `torch>=2.14,<2.15`.
 
-Expected on a Pascal card (checked with a GTX 1070 and a GTX 1060):
+Expected on a Pascal card (the setup was checked on a GTX 1070 and on a GTX 1060):
 ```
 torch 2.14.1+cu126, cuda available: True, device capability (6, 1)
 arch list: sm_50 sm_60 sm_61 sm_70 sm_75 sm_80 sm_86 sm_90
@@ -54,8 +54,9 @@ Sources:
 
 ## Memory and time
 
-Measured on a GTX 1070 with `dev_synthetic.yaml`: 42k people, 168k directed edges,
-batch 256, 20k anchors per epoch, 3 epochs.
+Measured on a GTX 1070 (8 GB) with `dev_synthetic.yaml`: 42k people, 168k directed edges,
+batch 256, 20k anchors per epoch, 3 epochs. A full RQ1 run on the real data
+(`rq1_webtrees.yaml`, clone depth 1) took about 14 minutes on a GTX 1060 (6 GB).
 
 | | k=0 | k=1 | k=2 |
 | --- | --- | --- | --- |
@@ -87,6 +88,9 @@ on the first real runs.
 A 7–8B instruct model at 4-bit quantisation (e.g. `qwen2.5:7b-instruct`, about 5 GB)
 fits in 6-8 GB VRAM with a 4–8k context. Ollama's default context window is small and it
 truncates silently, so `rq2.backend.num_ctx` is set (8192 in `rq2_ollama.yaml`) and the
-backend raises if a prompt fills the window. The k=2 contexts are a few hundred to a few
-thousand tokens. Larger models go through the `openai_compat` backend (OpenRouter or
-the cluster).
+backend raises if a prompt fills the window. Measured over the 190 RQ2 pairs (approximate tokens,
+median / max): k=0 427 / 624, k=1 896 / 3,072, k=2 2,532 / 8,797, k=3 6,451 / 37,849. So k=0..1
+fit an 8k window, k=2 mostly does (7 pairs exceed about 7,000 tokens) and k=3 does not: k=3 is
+hosted-only. An 8B Q4 model with an 8k context needs about 0.5 GB of KV cache on top of the
+weights, and on a 6 GB card part of the model may run on the CPU, which is slower. Larger models
+go through the `openai_compat` backend (OpenRouter or a cluster). Model choices: [RQ2.md](RQ2.md).

@@ -18,3 +18,5 @@ construction. Scores often tie, especially integer criteria counts.
 - All differences between methods come from scoring, not blocking.
 - Blocking failures cap every method equally, and are visible as `candidate_recall`.
 - Rankings are reproducible for a seed.
+
+**Update 2026-12-18.** The real configs now use the variant-aware candidate list (`benchmark.variant_candidates`, ADR 0015); it is still one list shared by every method, and no method ranks the whole database. `candidate_recall` still reports blocking misses.

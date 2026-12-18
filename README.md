@@ -1,20 +1,27 @@
 # Acadian entity resolution
 
-Duplicate detection in an Acadian genealogy database (WebTrees, ~150,000 people in ~60
+Duplicate detection in an Acadian genealogy database (WebTrees, about 150,000 people in about 65
 family trees). CISC 451 course project (Queen's University).
 
 **When does the family graph around a person help, compared with the person's record alone?**
+The same real person often appears in several trees with spelling variants (Comeau/Comeaux,
+Marie/Mary), dropped given names, *dit* aliases, and approximate or missing dates and places.
+The project asks the question twice.
 
-- **RQ1 — retrieval.** Do R-GCN family-neighbourhood embeddings (1 and 2 hops) rank the
-  true duplicate higher than attribute-only methods? Known duplicates are made by cloning
-  well-documented people into a dummy tree and perturbing them in five tiers.
-- **RQ2 — verification.** Given a candidate pair, does an LLM decide match /
-  not-match / not-enough-information better with the 2-hop family than with the two
-  records alone, and is the evidence it cites really in its context?
+- **RQ1: retrieval.** Do R-GCN embeddings of the family neighbourhood (k = 0 to 3 hops) rank the
+  true duplicate higher than attribute-only and rule-based methods? The real data has no known
+  duplicates, so they are made by cloning well-documented people into a dummy tree and perturbing
+  the clones in five tiers; every method ranks the same name-blocked candidate list.
+  Design, methods and results: [docs/RQ1.md](docs/RQ1.md).
+- **RQ2: verification.** Given a candidate pair, does an LLM decide match / not match /
+  insufficient information better, and cite its evidence more faithfully, when it sees the family
+  within k hops than when it sees the two records alone? About 190 real pairs from six sources
+  are hand-labelled. Design, models and analysis plan: [docs/RQ2.md](docs/RQ2.md).
 
-Status: a working, tested scaffold. The real data is available as an offline Parquet
-export of the WebTrees tables (`../data/parquet/`, [made from the SQL dump](#getting-the-real-data)); experiments have only run on synthetic
-data so far, and nothing has been tuned.
+The data is a WebTrees database dump, which is not in this repository. The code depends on the
+library [`genealogie-acadienne`](https://github.com/Incandescent-Turtle/genealogie-acadienne)
+(`package-module` branch) for database access, the `Personne` model, name handling and pairwise
+comparison. The command line is `acadian-er`.
 
 ## Setup
 
@@ -51,8 +58,16 @@ synthetic quickstart run on CPU without any of this.
    ```bash
    curl -fsSL https://ollama.com/install.sh | sh     # Linux/WSL2; on Windows use the installer from ollama.com
    ollama serve                                      # only if it is not already running as a service
-   ollama pull qwen2.5:7b-instruct                   # ~4.7 GB; model named in configs/rq2_ollama.yaml
+   ollama pull llama3.1:8b-instruct-q4_K_M          # ~4.9 GB; model named in configs/rq2_ollama.yaml
    ```
+   Second local model, Jellyfish-8B (a data-wrangling Llama-3 fine-tune, licence CC BY-NC 4.0).
+   Download `Jellyfish-8B.Q4_K_M.gguf` from the `mradermacher/Jellyfish-8B-GGUF` repository on
+   Hugging Face into `configs/ollama/` (`*.gguf` is gitignored there). The RichardErkhov GGUF
+   (pre-tokenizer `smaug-bpe`) produced unusable output in our tests; do not use it. Then:
+   ```bash
+   ollama create jellyfish-8b -f configs/ollama/Jellyfish-8B.Modelfile   # used by configs/rq2_ollama_jellyfish.yaml
+   ```
+   Ollama needs a recent NVIDIA driver (>= 570) to use the GPU; with an older one it falls back to CPU.
 3. **Memory.** WSL2 gets about half of the machine's RAM by default. 12 GB or more is
    advised: set `memory=12GB` under `[wsl2]` in `C:\Users\<you>\.wslconfig`, then run
    `wsl --shutdown` from Windows.
@@ -118,31 +133,32 @@ cat results/dev_synthetic/rq2/report.md
 ```
 
 `dev_synthetic` includes the sentence-transformer baseline, which downloads a ~470 MB
-model on first use. Remove `sentence_transformer` from `rq1.methods` to skip it.
+model on first use. Remove the `sentence_transformer*` entries from `rq1.methods` to skip it.
 
 ## With the real data
 
-First [get the real data](#getting-the-real-data) (the `snapshot` line below is its step 3).
+First [get the real data](#getting-the-real-data). Then:
 
 ```bash
 acadian-er snapshot --config configs/rq1_webtrees.yaml        # tables -> data/snapshots/webtrees/
-acadian-er rq1 --config configs/rq1_webtrees.yaml
-acadian-er rq2-candidates --config configs/rq2_ollama.yaml    # pairs to hand-label
+acadian-er rq1 --config configs/rq1_webtrees.yaml             # RQ1: docs/RQ1.md, "How to run"
+acadian-er rq2-candidates --config configs/rq2_ollama.yaml    # RQ2: docs/RQ2.md, "How to run"
 acadian-er rq2 --config configs/rq2_ollama.yaml               # or configs/rq2_openai_compat.yaml
 ```
+
+Every run is defined by its YAML config and `seed`, and writes `config.yaml` and `manifest.json`
+(git commit, library commit, seed) next to its results. `data/` and `results/` are gitignored.
 
 ## Documentation
 
 | | |
 | --- | --- |
-| [docs/RESEARCH_DESIGN.md](docs/RESEARCH_DESIGN.md) | RQ1 and RQ2, how they connect, threats to validity |
-| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | modules, data flow, interfaces (diagram) |
-| [docs/DATA_MODEL.md](docs/DATA_MODEL.md) | `Personne` -> graph and features; assumed vs confirmed |
-| [docs/EXPERIMENTS.md](docs/EXPERIMENTS.md) | how to run each stage, where results go |
-| [docs/HARDWARE.md](docs/HARDWARE.md) | PyTorch/CUDA for Pascal GPUs (1060/1070), WSL2, memory and timings |
+| [docs/RQ1.md](docs/RQ1.md) | RQ1: design, methods, metrics, how to run, results, name-search study, threats |
+| [docs/RQ2.md](docs/RQ2.md) | RQ2: the six pair sources, labelling, models, prompt, analysis plan, how to run |
+| [docs/PROGRESS.md](docs/PROGRESS.md) | status: done, in progress, next steps, open issues |
+| [docs/DATASET_NOTES.md](docs/DATASET_NOTES.md) | facts about the data: trees to exclude, identifiers, name, date and place quirks |
+| [docs/DATA_MODEL.md](docs/DATA_MODEL.md) | `Personne` to graph and features; assumed vs confirmed |
+| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | modules, data flow, interfaces |
+| [docs/HARDWARE.md](docs/HARDWARE.md) | PyTorch/CUDA for Pascal GPUs, WSL2, memory and timings |
 | [docs/LIBRARY_STAGING.md](docs/LIBRARY_STAGING.md) | code destined for `genealogie_acadienne` |
 | [docs/decisions/](docs/decisions/) | short ADRs for the design choices |
-
-Depends on [`genealogie-acadienne`](https://github.com/Incandescent-Turtle/genealogie-acadienne)
-(`package-module` branch) for database access, the `Personne` model, exact-name pooling
-and pairwise comparison.

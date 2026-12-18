@@ -16,3 +16,7 @@ consequences. Status is *accepted* unless marked otherwise.
 | [0009](0009-clone-immediate-family.md) | Clone depth: run immediate family (main) and 2 hops (sensitivity) side by side |
 | [0010](0010-phonetic-name-baselines.md) | Phonetic name baselines (Soundex, Daitch-Mokotoff, FONEM, Double Metaphone) via `abydos` |
 | [0011](0011-criteria-own-and-family.md) | The old criteria method twice: `criteria_own` (k=0) and `criteria_family` |
+| [0012](0012-tfidf-family.md) | `tfidf_family` (TF-IDF with relatives' names) and RQ2 source 6 `tfidf_family_only` |
+| [0013](0013-k3-and-depth3-clones.md) | R-GCN k=3 (RQ1 covers k=0..3) and a depth-3 clone run |
+| [0014](0014-criteria-family-variants.md) | `criteria_family_variants`: the old method with graded name comparison for relatives and the pool |
+| [0015](0015-graded-name-comparison.md) | Graded name comparison (`NiveauNom`) everywhere except the old method |
