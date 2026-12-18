@@ -30,9 +30,15 @@ from ..config import Config, seed_everything
 from ..data import load_population
 from ..evaluation.report import markdown_table, write_manifest
 from ..rq2 import sources
-from ..rq2 import (LabelledPair, build_context, build_prompt, check_faithfulness, make_backend,
+from ..rq2 import (GROUPS, ContextOverflowError, LabelledPair, build_context, group_rows,
+                   min_correct_k, paired_bootstrap, build_prompt, check_faithfulness, make_backend,
                    parse_response, read_labels, verification_metrics, write_labels)
 from ..rq2.backends import LLMBackend
+
+
+RECORD_COLUMNS = ["pair_id", "k", "gold", "source", "other_sources", "name_relation",
+                  "family_decisive", "same_tree", "verdict", "n_facts", "n_cited", "n_faithful",
+                  "unsupported", "evidence", "rationale", "parse_error", "prompt_sha1", "reply"]
 
 
 def rq2_dir(cfg: Config) -> Path:
@@ -181,7 +187,12 @@ def stage_verify(cfg: Config, people: list[Personne] | None = None,
     rc = cfg.rq2
     people = people if people is not None else load_population(cfg)
     pairs = pairs if pairs is not None else read_labels(rc.labels_path)
-    pairs = [p for p in pairs if p.label is not None][: rc.max_pairs]
+    pairs = [p for p in pairs if p.label is not None]
+    if not rc.include_unsure:
+        n_unsure = sum(p.label == "unsure" for p in pairs)
+        pairs = [p for p in pairs if p.label in ("match", "not_match")]
+        log(f"  {n_unsure} unsure pairs not sent to the model (rq2.include_unsure is false)")
+    pairs = pairs[: rc.max_pairs]
     backend = backend or make_backend(rc.backend)
     index = indexer(people)
     out = rq2_dir(cfg)
@@ -195,14 +206,24 @@ def stage_verify(cfg: Config, people: list[Personne] | None = None,
             for k in rc.ks:
                 ctx = build_context(index[pair.a], index[pair.b], index, k)
                 system, user = build_prompt(ctx)
+                overflow = False
                 try:
                     reply = backend.complete(system, user)
+                except ContextOverflowError as exc:   # no answer: counted apart, in no metric
+                    reply, overflow = "", True
+                    log(f"  context overflow on {pair.pair_id} k={k}: {exc}")
                 except Exception as exc:  # network / server errors: recorded, not fatal
                     reply = ""
                     log(f"  backend error on {pair.pair_id} k={k}: {exc}")
                 v = parse_response(reply)
+                if overflow:
+                    v = dataclasses.replace(v, verdict="overflow", error="context overflow")
                 faith = check_faithfulness(v.evidence, ctx)
+                # pair metadata is for the analysis only; it never reaches the prompt
                 record = {"pair_id": pair.pair_id, "k": k, "gold": pair.label,
+                          "source": pair.source, "other_sources": pair.other_sources,
+                          "name_relation": pair.name_relation,
+                          "family_decisive": pair.family_decisive, "same_tree": pair.same_tree,
                           "verdict": v.verdict, "n_facts": len(ctx.facts),
                           "n_cited": faith.n_cited, "n_faithful": faith.n_faithful,
                           "unsupported": faith.unsupported, "evidence": v.evidence,
@@ -210,10 +231,35 @@ def stage_verify(cfg: Config, people: list[Personne] | None = None,
                           "prompt_sha1": hashlib.sha1(user.encode()).hexdigest(), "reply": reply}
                 f.write(json.dumps(record, ensure_ascii=False) + "\n")
                 rows.append(record)
-    summary = verification_metrics(pd.DataFrame(rows))
+    df = pd.DataFrame(rows, columns=RECORD_COLUMNS)
+    summary = verification_metrics(df)
     summary.to_csv(out / "summary.csv", index=False)
-    (out / "report.md").write_text(f"# RQ2 verification — {cfg.name} ({backend.name})\n\n"
-                                   + markdown_table(summary) + "\n", encoding="utf-8")
+    by_group = verification_metrics(group_rows(df), by=["group"])
+    by_source = verification_metrics(df, by=["source"])
+    by_relation = verification_metrics(df, by=["name_relation"])
+    by_decisive = verification_metrics(
+        df.assign(family_decisive=df["family_decisive"].map({True: "true", False: "false"}).fillna("unlabelled")),
+        by=["family_decisive"])
+    by_group.to_csv(out / "summary_by_group.csv", index=False)
+    by_source.to_csv(out / "summary_by_source.csv", index=False)
+    by_relation.to_csv(out / "summary_by_name_relation.csv", index=False)
+    by_decisive.to_csv(out / "summary_by_family_decisive.csv", index=False)
+    min_k = min_correct_k({backend.name: rows}).merge(
+        df[["pair_id", "source"]].drop_duplicates("pair_id"), on="pair_id")
+    min_k[["pair_id", "source", "min_correct_k"]].to_csv(out / "min_correct_k.csv", index=False)
+    sections = [f"# RQ2 verification — {cfg.name} ({backend.name})", markdown_table(summary),
+                "## By group (see docs/RQ2.md, Analysis plan)", markdown_table(by_group),
+                "## By source", markdown_table(by_source),
+                "## By name relation (exploratory)", markdown_table(by_relation),
+                "## By family decisive (exploratory; the labeller's rough judgement)",
+                markdown_table(by_decisive)]
+    if rc.bootstrap_resamples and {0, 2} <= set(rc.ks):
+        paired = pd.concat([paired_bootstrap(df, g, 0, 2, rc.bootstrap_resamples, cfg.seed)
+                            for g in ("headline", "family_informed", "all")], ignore_index=True)
+        paired.to_csv(out / "paired_k_comparison.csv", index=False)
+        sections += ["## Paired k=2 minus k=0 (bootstrap over pairs with a scored row at both k)",
+                     markdown_table(paired)]
+    (out / "report.md").write_text("\n\n".join(sections) + "\n", encoding="utf-8")
     write_manifest(cfg, out, stage="rq2", backend=backend.name, n_pairs=len(pairs))
     log(f"RQ2 report written to {out / 'report.md'}")
     return summary

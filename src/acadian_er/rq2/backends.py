@@ -23,6 +23,10 @@ from ..config import BackendConfig
 _FACT_LINE = re.compile(r"^\[(?P<id>[AB](?:\.[a-z_0-9]+)+)\] (?P<value>.*)$", re.MULTILINE)
 
 
+class ContextOverflowError(RuntimeError):
+    """The prompt filled the whole context window (it was probably truncated)."""
+
+
 class LLMBackend(Protocol):
     name: str
 
@@ -96,8 +100,8 @@ class OllamaBackend:
         # pass, it would change what the model saw.
         used = data.get("prompt_eval_count")
         if self.cfg.num_ctx and used is not None and used >= self.cfg.num_ctx:
-            raise RuntimeError(f"prompt filled the whole context window ({used} >= num_ctx "
-                               f"{self.cfg.num_ctx}); it was probably truncated. Raise num_ctx.")
+            raise ContextOverflowError(f"prompt filled the whole context window ({used} >= num_ctx "
+                                       f"{self.cfg.num_ctx}); it was probably truncated. Raise num_ctx.")
         return data["message"]["content"]
 
 

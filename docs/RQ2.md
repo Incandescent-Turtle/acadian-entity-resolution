@@ -132,7 +132,11 @@ Per k: precision, recall and F1 for `match` (an `insufficient` on a true match c
 `unsure` pairs excluded); decided rate (coverage), accuracy on decided pairs, invalid rate;
 faithfulness: the share of citations whose ID exists in the context with a matching value, and
 the share of replies whose citations are all faithful. Bootstrap CIs and paired k=2 − k=0
-differences as for RQ1 (`evaluation/bootstrap.py`). Rerun about 30 pairs 3 times per hosted model
+differences as for RQ1 (`evaluation/bootstrap.py`): pairs are resampled, the same resample for
+both k, over pairs with a scored row at both k (the others are counted as incomplete). `unsure`
+pairs are not sent to the model (`rq2.include_unsure`). A reply that did not fit the context window
+gets verdict `overflow`: it is left out of every metric and counted in `n_overflow` (`n_pairs` =
+scored rows). Rerun about 30 pairs 3 times per hosted model
 to measure stability.
 
 ## Analysis plan (agreed 2026-12-18)
@@ -200,8 +204,13 @@ first real run.
 
 | Output (`results/<name>/rq2/`) | Content |
 | --- | --- |
-| `responses.jsonl` | per pair and k: verdict, cited evidence, unsupported citations, raw reply, prompt hash |
-| `summary.csv`, `report.md` | the metrics above, per k |
+| `responses.jsonl` | per pair and k: pair metadata (source, name relation, …; never in the prompt), verdict, cited evidence, unsupported citations, raw reply, prompt hash |
+| `summary.csv`, `report.md` | the metrics above, per k, with `n_overflow`; the report also holds the tables below |
+| `summary_by_group.csv` | per k for `headline`, `family_informed`, `all` (Analysis plan) |
+| `summary_by_source.csv` | per k and pair source |
+| `summary_by_name_relation.csv`, `summary_by_family_decisive.csv` | per k; exploratory |
+| `paired_k_comparison.csv` | k=2 − k=0 for precision, recall, F1, accuracy on decided: difference, 95% bootstrap CI (`rq2.bootstrap_resamples`, 0 disables), `n_pairs`, `n_incomplete` |
+| `min_correct_k.csv` | per pair, the smallest k with a correct verdict (empty = none) |
 
 Model and server versions are pinned in the config; `manifest.json` records the commits. The
 faithfulness check stays exact on purpose (a quoting check).

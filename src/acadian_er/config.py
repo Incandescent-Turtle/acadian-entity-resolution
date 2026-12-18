@@ -208,6 +208,8 @@ class RQ2Config:
     top_n: int = 3                # tfidf_names_differ: top candidates kept per query
     old_method_min_criteria: int = 4
     max_pairs: int | None = None
+    include_unsure: bool = False  # send `unsure` pairs to the model too (they are in no metric)
+    bootstrap_resamples: int = 2000   # paired k=2 - k=0 bootstrap; 0 disables
     # rq2-profile: which RQ1 matchers to profile (empty = every rq1.methods entry) and the
     # rank at or below which a pair counts as "found"
     profile_methods: list[str] = field(default_factory=list)
