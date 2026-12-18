@@ -21,7 +21,7 @@ def test_rq1_end_to_end(tiny_cfg):
         assert (out / f).exists()
     assert all((out / "checkpoints" / f"rgcn_k{k}.pt").exists() for k in tiny_cfg.train.ks)
     # an unperturbed clone is easy: the old method finds it at the top almost always
-    clean = summary.set_index(["method", "tier"]).loc[("exact_name", "t0_clean")]
+    clean = summary.set_index(["method", "tier"]).loc[("criteria_family", "t0_clean")]
     assert clean["recall@5"] >= 0.9
 
 

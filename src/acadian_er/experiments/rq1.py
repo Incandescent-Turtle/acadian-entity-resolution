@@ -14,7 +14,7 @@ import pandas as pd
 
 from genealogie_acadienne.commun.voisinage import Cle, indexer
 
-from ..baselines import (PHONETIC_ENCODERS, EmbeddingRanker, ExactNameCriteriaRanker, PhoneticRanker,
+from ..baselines import (PHONETIC_ENCODERS, EmbeddingRanker, CriteriaRanker, PhoneticRanker,
                          SentenceTransformerEncoder, TfidfEncoder)
 from ..baselines.base import cosine_scores
 from ..benchmark import Benchmark, build_benchmark, load_benchmark, save_benchmark
@@ -74,8 +74,12 @@ def make_ranker(method: str, cfg: Config, people: list, needed: list[Cle],
     """Build one ranker over `people` (index of everyone that may be scored).
     `needed`: every key that will appear as a query or candidate (embedded up front)."""
     index = indexer(people)
-    if method == "exact_name":
-        return ExactNameCriteriaRanker(index)
+    if method in ("criteria_own", "criteria_family"):
+        return CriteriaRanker(index, method.removeprefix("criteria_"))
+    if method == "exact_name":                   # old name of criteria_family (old outputs only)
+        ranker = CriteriaRanker(index, "family")
+        ranker.name = "exact_name"
+        return ranker
     if method in PHONETIC_ENCODERS:
         return PhoneticRanker(method, index)
     if method == "tfidf":
