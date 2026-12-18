@@ -55,6 +55,8 @@ acadian-er rq1       --config configs/dev_synthetic.yaml
 | `results/<name>/rq1/checkpoints/rgcn_k{k}.pt` (+ `.json`) | encoder and loss history |
 | `results/<name>/rq1/summary.csv`, `report.md` | Recall@5/@10, MRR, candidate recall per method × tier |
 | `results/<name>/rq1/per_query.csv` | the target's rank for every method and query |
+| `results/<name>/rq1/ci.csv`, `paired.csv` | 95% bootstrap CIs (MRR, Recall@K) and paired MRR differences |
+| `results/<name>/rq1/failures.md` | failure cases (`scripts/rq1_failures.py`) |
 
 Run RQ1 with both `rq1_webtrees.yaml` (immediate family cloned, main result) and
 `rq1_webtrees_depth2.yaml` (2-hop neighbourhood cloned, sensitivity analysis) and
@@ -63,6 +65,27 @@ report both (ADR 0009). They share the seed, so they use the same anchors.
 Choose methods with `rq1.methods`, from `exact_name`, `soundex`, `daitch_mokotoff`, `fonem`,
 `double_metaphone`, `tfidf`, `sentence_transformer` and `rgcn_k0|1|2`. The sentence-transformer model is downloaded from Hugging Face on
 first use.
+
+### Confidence intervals and failure cases
+
+`evaluate` also writes `ci.csv`, `paired.csv` and two extra sections in `report.md`. Queries are
+resampled with replacement within each tier (and over all tiers for `all`), `rq1.bootstrap_resamples`
+times (default 2000; 0 turns the CIs off), RNG seeded from `seed` and the tier. 95% percentile
+intervals. The same resampled queries are used for every method, so the differences are paired:
+rgcn_k1−k0, k2−k0, k2−k1, tfidf−k2, sentence_transformer−k2, exact_name−k2 (MRR; `excludes_zero`
+says whether the interval excludes 0). A missing target counts as 0 reciprocal rank.
+
+To get them for an existing run without ranking or training again (reads `per_query.csv`):
+
+```bash
+uv run acadian-er report --config configs/rq1_webtrees.yaml
+uv run python scripts/rq1_failures.py --config configs/rq1_webtrees.yaml [--top 25]
+#   -> results/<name>/rq1/failures.md
+```
+`failures.md` lists per tier the queries where rgcn_k2 ranks the target worse / better than
+rgcn_k0 and where every method has rank > 10 (or the target is not among the candidates), with
+the perturbation string, candidate-list size and each method's rank, then a summary by
+perturbation type. It prints only `tree/xref` and perturbation strings. Gitignored.
 
 ### Phonetic name codes (ADR 0010)
 
