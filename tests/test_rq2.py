@@ -124,3 +124,9 @@ def test_parse_evidence_as_id_value_pairs():
     v = parse_response('{"verdict": "match", "evidence": [["A.name", "Jean"], ["[B.name]", "Jehan"], ["A.sex"]], "rationale": "x"}')
     assert v.evidence == [{"id": "A.name", "value": "Jean"}, {"id": "B.name", "value": "Jehan"},
                           {"id": "A.sex", "value": ""}]
+
+
+def test_parse_evidence_as_one_string():
+    v = parse_response('{"verdict": "match", "evidence": ["[A.name] Jean Doucet", "B.birth.date: 1700", "A.sex"], "rationale": "x"}')
+    assert v.evidence == [{"id": "A.name", "value": "Jean Doucet"}, {"id": "B.birth.date", "value": "1700"},
+                          {"id": "A.sex", "value": ""}]

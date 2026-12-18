@@ -30,6 +30,9 @@ class Verdict:
     error: str | None = None
 
 
+_ID_THEN_VALUE = re.compile(r"^\[?(?P<id>[AB](?:\.[a-z_0-9]+)+)\]?\s*[:=-]?\s*(?P<value>.*)$", re.DOTALL)
+
+
 def _first_json_object(text: str) -> dict | None:
     text = re.sub(r"```(?:json)?", "", text)
     start = text.find("{")
@@ -66,7 +69,10 @@ def parse_response(text: str) -> Verdict:
         if isinstance(item, dict) and "id" in item:
             evidence.append({"id": str(item["id"]).strip("[] "), "value": str(item.get("value", ""))})
         elif isinstance(item, str):
-            evidence.append({"id": item.strip("[] "), "value": ""})
+            # "[A.name] Jean Doucet" (id and value in one string) or a bare "A.name"
+            m = _ID_THEN_VALUE.match(item.strip())
+            evidence.append({"id": m.group("id"), "value": m.group("value").strip()} if m
+                            else {"id": item.strip("[] "), "value": ""})
         elif isinstance(item, (list, tuple)) and item and isinstance(item[0], str):
             # ["A.name", "Jean Doucet"]: the pair form some models use instead of an object
             evidence.append({"id": item[0].strip("[] "), "value": str(item[1]) if len(item) > 1 else ""})
