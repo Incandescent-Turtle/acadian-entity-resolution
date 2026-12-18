@@ -93,11 +93,25 @@ in our tests, even with its documented raw prompt; use `mradermacher/Jellyfish-8
 convert the official safetensors (16 GB) with llama.cpp. `ollama pull hf.co/…` can fail with
 "EOF" on some Ollama versions; download the file and use the Modelfile instead.
 
-**Kaggle GPU notebook plan for the local models** (approved, not yet built): export the exact
-prompts locally (one JSONL, only the 190 pairs' facts), run Ollama in a Kaggle GPU notebook for
-both local models, import `responses.jsonl`, and score locally with the existing code. This needs a
-small export/import step in `rq2`. Real names leave the machine this way: say so in the report's
-ethics part.
+### Running a model on a remote GPU notebook
+
+Export the exact prompts, run them in the notebook, copy the replies back, and score them locally:
+
+```bash
+uv run python scripts/rq2_export_prompts.py --config configs/rq2_ollama_jellyfish_replay.yaml   # -> data/rq2/remote/prompts.jsonl
+# in the notebook: upload prompts.jsonl, remote/run_ollama.py and the Modelfile, then
+python run_ollama.py --prompts prompts.jsonl --out replies.jsonl --model-tag jellyfish-8b \
+    --hf-repo mradermacher/Jellyfish-8B-GGUF --hf-file Jellyfish-8B.Q4_K_M.gguf \
+    --modelfile Jellyfish-8B.Modelfile --install-ollama
+# copy replies.jsonl to data/rq2/remote/jellyfish_replies.jsonl, then
+acadian-er rq2 --config configs/rq2_ollama_jellyfish_replay.yaml
+```
+
+The runner sends the same request as `OllamaBackend` and can be re-run to resume. The `replay`
+backend looks each reply up by the hash of the prompt and goes through the normal scoring; a
+prompt without a reply aborts the run, and a flagged overflow is counted as one. The model build is
+whatever the notebook served, so the report names it. Real names leave the machine this way: say so
+in the report's ethics part.
 
 **Hosted-provider privacy checklist** (before the first hosted call): in the OpenRouter privacy
 settings turn off "allow training" and turn on Zero Data Retention; put `OPENROUTER_API_KEY` in

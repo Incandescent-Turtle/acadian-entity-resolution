@@ -34,7 +34,7 @@ from ..rq2 import (GROUPS, ContextOverflowError, LabelledPair, build_context, gr
                    min_correct_k, paired_bootstrap, build_prompt, check_faithfulness, make_backend,
                    parse_response, read_labels, verification_metrics, write_labels)
 from ..rq2 import unsure_by_k, unsure_summary
-from ..rq2.backends import LLMBackend
+from ..rq2.backends import LLMBackend, MissingReplyError
 
 
 RECORD_COLUMNS = ["pair_id", "k", "gold", "source", "other_sources", "name_relation",
@@ -199,33 +199,49 @@ def _read_stored(path, log) -> dict:
     return stored
 
 
-def stage_verify(cfg: Config, people: list[Personne] | None = None,
-                 pairs: list[LabelledPair] | None = None, backend: LLMBackend | None = None,
-                 log=print) -> pd.DataFrame:
-    seed_everything(cfg.seed)
+def select_verify_pairs(cfg: Config, pairs: list[LabelledPair] | None, log=print) -> list[LabelledPair]:
+    """The pairs `stage_verify` runs: labelled, unsure ones only if `include_unsure`, first `max_pairs`."""
     rc = cfg.rq2
-    people = people if people is not None else load_population(cfg)
     pairs = pairs if pairs is not None else read_labels(rc.labels_path)
     pairs = [p for p in pairs if p.label is not None]
     if not rc.include_unsure:
         n_unsure = sum(p.label == "unsure" for p in pairs)
         pairs = [p for p in pairs if p.label in ("match", "not_match")]
         log(f"  {n_unsure} unsure pairs not sent to the model (rq2.include_unsure is false)")
-    pairs = pairs[: rc.max_pairs]
+    return pairs[: rc.max_pairs]
+
+
+def build_prompt_items(cfg: Config, people: list[Personne], pairs: list[LabelledPair] | None,
+                       index: dict[Cle, Personne], log=print) -> list[tuple]:
+    """Select the pairs (`select_verify_pairs`) and build, in the order pairs then k, one
+    (pair, k, ctx, system, user, sha1(user)) per prompt. Shared by `stage_verify` and the prompt
+    export for remote runs, so the two cannot drift apart. `people` is unused beyond `index`."""
+    items = []
+    for pair in select_verify_pairs(cfg, pairs, log):
+        if pair.a not in index or pair.b not in index:
+            log(f"  skipping {pair.pair_id}: person not in population")
+            continue
+        for k in cfg.rq2.ks:
+            ctx = build_context(index[pair.a], index[pair.b], index, k)
+            system, user = build_prompt(ctx)
+            items.append((pair, k, ctx, system, user, hashlib.sha1(user.encode()).hexdigest()))
+    return items
+
+
+def stage_verify(cfg: Config, people: list[Personne] | None = None,
+                 pairs: list[LabelledPair] | None = None, backend: LLMBackend | None = None,
+                 log=print) -> pd.DataFrame:
+    seed_everything(cfg.seed)
+    rc = cfg.rq2
+    people = people if people is not None else load_population(cfg)
+    pairs = select_verify_pairs(cfg, pairs, log)
     backend = backend or make_backend(rc.backend)
     index = indexer(people)
     out = rq2_dir(cfg)
     out.mkdir(parents=True, exist_ok=True)
     path = out / "responses.jsonl"
-    items = []   # (pair, k, ctx, user prompt hash), in the order pairs then k
-    for pair in pairs:
-        if pair.a not in index or pair.b not in index:
-            log(f"  skipping {pair.pair_id}: person not in population")
-            continue
-        for k in rc.ks:
-            ctx = build_context(index[pair.a], index[pair.b], index, k)
-            system, user = build_prompt(ctx)
-            items.append((pair, k, ctx, system, user, hashlib.sha1(user.encode()).hexdigest()))
+    # (pair, k, ctx, system, user, prompt hash), in the order pairs then k
+    items = build_prompt_items(cfg, people, pairs, index, log)
     stored = _read_stored(path, log) if rc.resume and path.exists() else {}
     slots: list[dict | None] = []
     for pair, k, _ctx, _system, _user, sha in items:
@@ -256,6 +272,8 @@ def stage_verify(cfg: Config, people: list[Personne] | None = None,
             except ContextOverflowError as exc:   # no answer: counted apart, in no metric
                 reply, overflow = "", True
                 log(f"  context overflow on {pair.pair_id} k={k}: {exc}")
+            except MissingReplyError:   # a prompt the replay file lacks is a bug, not a reply
+                raise
             except Exception as exc:  # network / server errors: recorded, not fatal
                 reply = ""
                 log(f"  backend error on {pair.pair_id} k={k}: {exc}")

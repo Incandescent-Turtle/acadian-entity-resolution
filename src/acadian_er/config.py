@@ -168,7 +168,7 @@ class RQ1Config:
 
 @dataclass
 class BackendConfig:
-    kind: str = "fake"                       # "fake" | "ollama" | "openai_compat"
+    kind: str = "fake"                       # "fake" | "ollama" | "openai_compat" | "replay"
     model: str = ""
     base_url: str = ""
     api_key_env: str | None = None           # name of the env var holding the key
@@ -177,6 +177,7 @@ class BackendConfig:
     timeout_s: float = 120.0
     json_mode: bool = True
     num_ctx: int | None = None               # ollama context window in tokens (its default is small)
+    replay_path: str = ""                    # replay: JSONL of replies from remote/run_ollama.py
 
 
 CANDIDATE_SOURCES = ("shared_citation", "tfidf_names_differ", "old_method",

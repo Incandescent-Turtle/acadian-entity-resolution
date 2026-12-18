@@ -1,0 +1,33 @@
+# RQ2 scored from replies a remote GPU notebook produced (docs/RQ2.md, "Running a model on a remote GPU
+# notebook"). Same `name` as the local Jellyfish config, so results land in the same place. The model is
+# whatever generated the replies (named in the notebook run, and by the replay_path in manifest.json).
+#   uv run python scripts/rq2_export_prompts.py --config configs/rq2_ollama_jellyfish_replay.yaml
+#   acadian-er rq2 --config configs/rq2_ollama_jellyfish_replay.yaml
+name: rq2_ollama_jellyfish
+seed: 0
+results_dir: results
+
+data:
+  source: snapshot
+  snapshot_dir: data/snapshots/webtrees
+
+rq2:
+  # pairs the labeller marked unsure are run too, as an exploratory extra (never scored)
+  include_unsure: true
+  backend:
+    kind: replay
+    replay_path: data/rq2/remote/jellyfish_replies.jsonl
+    json_mode: true
+    num_ctx: 8192            # what the remote run used; its overflow flags are replayed
+  ks: [0, 1, 2]           # k=3 is hosted-only: prompts exceed the 8k local context (median ~6.5k tokens)
+  labels_path: data/rq2/labelled_pairs.jsonl
+  candidates_out: data/rq2/candidates_to_label.jsonl
+  candidate_sources:       # pair sources in order; a shortfall passes to the next ones
+    - {name: shared_citation, quota: 40}
+    - {name: tfidf_names_differ, quota: 50}
+    - {name: old_method, quota: 30}
+    - {name: same_name_year_diff_parents, quota: 30}
+    - {name: random_same_surname, quota: 20}
+    - {name: tfidf_family_only, quota: 20}
+  n_queries: 300
+  top_n: 3

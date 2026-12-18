@@ -2,6 +2,8 @@
 
   fake           deterministic rule-based stand-in (tests; no network)
   ollama         a local model through Ollama's /api/chat (e.g. a 4-bit 7-8B model, fits 8 GB)
+  replay         replies a remote run produced for exported prompts (remote/run_ollama.py), looked
+                 up by the sha1 of the user prompt; see docs/RQ2.md
   openai_compat  any OpenAI-compatible /chat/completions server: OpenRouter, or vLLM /
                  llama.cpp / TGI on a cluster. Key read from the env var `api_key_env`.
 
@@ -11,6 +13,7 @@ accepts one, for reproducibility.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import re
@@ -25,6 +28,10 @@ _FACT_LINE = re.compile(r"^\[(?P<id>[AB](?:\.[a-z_0-9]+)+)\] (?P<value>.*)$", re
 
 class ContextOverflowError(RuntimeError):
     """The prompt filled the whole context window (it was probably truncated)."""
+
+
+class MissingReplyError(LookupError):
+    """The replay file has no reply for a prompt. A bug (stale or partial file), never an answer."""
 
 
 class LLMBackend(Protocol):
@@ -73,6 +80,33 @@ class FakeBackend:
             cited.append({"id": "A.godparent.name", "value": "Jean Untel"})
         return json.dumps({"verdict": verdict, "evidence": cited,
                            "rationale": "rule-based fake backend"})
+
+
+class ReplayBackend:
+    """Replays the replies of a remote run (JSONL of {prompt_sha1, reply, overflow, error}).
+    An overflow record raises ContextOverflowError; a stored empty reply (a failed request)
+    comes back as "" and is scored invalid, as a live HTTP failure would be."""
+
+    name = "replay"
+
+    def __init__(self, cfg: BackendConfig):
+        if not cfg.replay_path:
+            raise ValueError("replay backend needs rq2.backend.replay_path")
+        self.records: dict[str, dict] = {}
+        with open(cfg.replay_path, encoding="utf-8") as f:
+            for line in f:
+                if line.strip():
+                    rec = json.loads(line)
+                    self.records[rec["prompt_sha1"]] = rec
+
+    def complete(self, system: str, user: str) -> str:
+        sha = hashlib.sha1(user.encode()).hexdigest()
+        rec = self.records.get(sha)
+        if rec is None:
+            raise MissingReplyError(f"no replayed reply for prompt sha1 {sha}")
+        if rec.get("overflow"):
+            raise ContextOverflowError("the remote run flagged this prompt as filling the context window")
+        return rec.get("reply", "")
 
 
 class OllamaBackend:
@@ -137,4 +171,6 @@ def make_backend(cfg: BackendConfig) -> LLMBackend:
         return OllamaBackend(cfg)
     if cfg.kind == "openai_compat":
         return OpenAICompatBackend(cfg)
-    raise ValueError(f"unknown rq2.backend.kind {cfg.kind!r} (fake | ollama | openai_compat)")
+    if cfg.kind == "replay":
+        return ReplayBackend(cfg)
+    raise ValueError(f"unknown rq2.backend.kind {cfg.kind!r} (fake | ollama | openai_compat | replay)")
