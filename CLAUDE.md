@@ -20,15 +20,18 @@ See `docs/RESEARCH_DESIGN.md` for the full design and `docs/ARCHITECTURE.md` for
   (`data.database: mariadb`, `.env`) goes through the same loaders. If `../data/parquet/` is
   missing, make it from the SQL dump: README, "Getting the real data". Development and tests still
   use the synthetic generator (`genealogie_acadienne.commun.synthetique`).
-- Scaffold only: no tuning, no real training runs. Sensible defaults.
+- Defaults only, no hyperparameter tuning. Full RQ1 runs on the real data exist (2026-12-17).
 - **Moving to the real data: start from `docs/REAL_DATA_PLAN.md`.** The real data was audited
   on 2026-11-26 (`scripts/audit_real_data.py`; findings in `docs/DATA_MODEL.md` and
-  `docs/DATASET_NOTES.md`). As of 2026-12-14: Steps 1.1, 1.2 (tier 1 uses the dit as the given
-  name), 2.1, 2.3, 2.4 (name parsing, in the library) and 3.1 are done; 2.2 was rejected.
-  Decisions 1.3 (RQ2 pair sources) and 1.4 (sources/notes) are still open. The snapshot in
-  `data/snapshots/webtrees` was rebuilt with the library pin; the RQ1 benchmark has NOT been
-  rebuilt since the tier-1 change. Phonetic name baselines and the name-search study:
-  ADR 0010 and `docs/EXPERIMENTS.md`.
+  `docs/DATASET_NOTES.md`). As of 2026-12-17: Steps 1.1, 1.2, 2.1, 2.3–2.5, 3.1, 3.2, 5 and the RQ1 part
+  of 6 are done; 2.2 was rejected. The library now cleans the data in the loader (place
+  annotations, baptism dates in birth places, placeholder names, "A OR B" dates, births in
+  `EVEN`); every known data problem is catalogued in
+  `../genealogie-acadienne/documents/problemes_donnees.md` and found by `genealogie-erreurs`.
+  The snapshot was rebuilt with that loader and both RQ1 runs (`rq1_webtrees`,
+  `rq1_webtrees_depth2`) were run on it (results in `results/`, ~14 min each on the GTX 1060).
+  Still open: bootstrap CIs and failure cases for RQ1, decisions 1.3 (RQ2 pair sources) and
+  1.4 (sources/notes), and the RQ2 models. Phonetic baselines: ADR 0010.
 
 ## Commands
 ```bash

@@ -87,8 +87,12 @@ uv run python scripts/audit_real_data.py --config configs/rq1_webtrees.yaml   # 
    surname (survey rule 10, not approved). The new fields are not yet used by `comparer`.
    Original item: `commun.noms`: handle alternatives in parentheses ("Michel (Pierre) DUGAS", "Johnson
    (Jeanson)", "(dit Jasmin)") and "dit X dit Y" / "dite soit X ou Y".
-5. `commun.dates.analyser_date`: accept "A OR B" (0.3% of dates), for example as an
-   interval from A to B.
+5. **Done (library `78c07b2`, 2026-12-17).** `commun.dates.analyser_date` reads "A OR B" as
+   about the earlier date (like `ABT`) and rejects years outside 1400..next year. The same
+   round also cleans place annotations and recovers baptism dates written in birth places,
+   removes placeholder names from `nom_norm`, and reads births recorded as `EVEN BirthIlleg`
+   / `Stillborn`. Every data problem, with counts, its check and its fix:
+   `../genealogie-acadienne/documents/problemes_donnees.md` (`genealogie-erreurs`).
 6. After 2–4, rerun the audit and compare candidate-list sizes (now median 17, p90 275,
    max 2,033) and the share of people with no candidate (19%).
 
@@ -124,6 +128,7 @@ Tests and dev runs keep using synthetic data, so it should match what we measure
 Update the "What the synthetic generator imposes" section of DATA_MODEL.md to match.
 
 ## Step 5 — small real-data run
+**Done (2026-12-17):** 20 anchors, 1 epoch: 1 min 40 s, 3.2 GB RAM. A full run takes ~14 min.
 Run `rq1` on the real snapshot with a few anchors (e.g. `n_anchors: 20`, 1–2 epochs) to
 check time and memory on the target machine before any full run. Watch the queries with the
 largest candidate lists (up to about 2,000) and the sentence-transformer encoding of the
@@ -132,3 +137,7 @@ whole snapshot.
 ## Step 6 — full runs
 `rq1` with `clone_depth` 1 and 2 (configs exist), then `rq2-candidates`, hand labelling,
 and `rq2`.
+- **RQ1 done (2026-12-17)** on the snapshot rebuilt with library `69e6376`: `results/rq1_webtrees/`
+  and `results/rq1_webtrees_depth2/` (logs in `results/logs/`). The two depths agree within 0.015
+  MRR. Still to do: bootstrap CIs per tier and failure cases. Three tiers (t0, t3, t5) are at the
+  ceiling for most methods; only t1, t2 and t4 separate them.
