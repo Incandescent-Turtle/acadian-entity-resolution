@@ -145,3 +145,104 @@ def test_paired_bootstrap_degenerate_resamples_do_not_crash():
     # empty group
     empty = paired_bootstrap(_paired_rows(spec), "family_informed", n_resamples=50, seed=0)
     assert (empty["n_pairs"] == 0).all()
+
+
+def _urow(pid, source, k, verdict, gold="unsure"):
+    return {"pair_id": pid, "source": source, "k": k, "gold": gold, "verdict": verdict,
+            "n_cited": 0, "n_faithful": 0}
+
+
+def test_unsure_tables_with_overflow_and_invalid():
+    from acadian_er.rq2 import unsure_by_k, unsure_summary
+    rows = pd.DataFrame([
+        _urow("a", "s1", 0, "match"), _urow("a", "s1", 2, "not_match"),
+        _urow("b", "s1", 0, "invalid"), _urow("b", "s1", 2, "match"),
+        _urow("c", "s2", 0, "overflow"), _urow("c", "s2", 2, "insufficient"),
+        _urow("d", "s2", 0, "match"), _urow("d", "s2", 2, "match"),
+        _urow("e", "s2", 0, "match", gold="match"),
+    ])
+    s = unsure_summary(rows).set_index(["source", "k"])
+    assert s.loc[("all", 0), "n"] == 4 and s.loc[("all", 0), "n_overflow"] == 1
+    assert s.loc[("all", 0), "n_invalid"] == 1 and s.loc[("s1", 2), "share_match"] == 0.5
+    assert s.loc[("s2", 0), "n"] == 2                      # the gold-match row is not counted
+    t = unsure_by_k(rows, [0, 2]).set_index("pair_id")
+    assert list(unsure_by_k(rows, [0, 2]).columns) == ["pair_id", "source", "0", "2", "changes_with_k"]
+    assert set(t.index) == {"a", "b", "c", "d"}
+    assert t.loc["a", "changes_with_k"] and not t.loc["b", "changes_with_k"]
+    assert not t.loc["c", "changes_with_k"] and not t.loc["d", "changes_with_k"]
+
+
+def test_unsure_rows_not_scored():
+    rows = pd.DataFrame([_urow("a", "s1", 0, "match"), _urow("b", "s1", 0, "match", gold="not_match")])
+    assert verification_metrics(rows).loc[0, "n_pairs"] == 1
+    g = pd.DataFrame([_urow(f"u{i}", "random_same_surname", k, "match") for i in range(3) for k in (0, 2)])
+    assert paired_bootstrap(g, "headline", 0, 2, 20, 0)["n_pairs"].fillna(0).eq(0).all()
+
+
+def test_unsure_outputs_written_only_when_present(tiny_cfg):
+    people, pairs = synthetic_labelled_pairs(tiny_cfg, 6)
+    out = _run(tiny_cfg, people, pairs)
+    assert not (out / "summary_unsure.csv").exists() and "could not decide" not in (out / "report.md").read_text()
+    pairs[0] = dataclasses.replace(pairs[0], label="unsure")
+    out = _run(tiny_cfg, people, pairs, include_unsure=True)
+    assert (out / "summary_unsure.csv").exists() and (out / "unsure_by_k.csv").exists()
+    assert "could not decide" in (out / "report.md").read_text()
+    assert len(pd.read_csv(out / "unsure_by_k.csv")) == 1
+
+
+class Counting(FakeBackend):
+    def __init__(self, die_on=None, fail_on=()):
+        super().__init__()
+        self.n, self.die_on, self.fail_on = 0, die_on, set(fail_on)
+
+    def complete(self, system, user):
+        self.n += 1
+        if self.n == self.die_on:
+            raise KeyboardInterrupt
+        if self.n in self.fail_on:
+            raise ContextOverflowError("too long")
+        return super().complete(system, user)
+
+
+def _summary(out):
+    return pd.read_csv(out / "summary.csv")
+
+
+def test_resume_after_interrupt(tiny_cfg):
+    people, pairs = synthetic_labelled_pairs(tiny_cfg, 6)
+    full = Counting()
+    ref = _summary(_run(tiny_cfg, people, pairs, full))
+    total = full.n
+    n = 5
+    with pytest.raises(KeyboardInterrupt):
+        _run(tiny_cfg, people, pairs, Counting(die_on=n))
+    out = tiny_cfg.run_dir / "rq2"
+    assert len(_records(out)) == n - 1
+    b = Counting()
+    out = _run(tiny_cfg, people, pairs, b, resume=True)
+    assert b.n == total - (n - 1)
+    assert len(_records(out)) == total
+    pd.testing.assert_frame_equal(_summary(out), ref)
+
+
+def test_resume_reruns_changed_prompt_and_errors(tiny_cfg):
+    people, pairs = synthetic_labelled_pairs(tiny_cfg, 4)
+    _run(tiny_cfg, people, pairs, Counting(), ks=[0])
+    b = Counting()
+    _run(tiny_cfg, people, pairs, b, resume=True, ks=[0, 2])   # k=0 prompts unchanged, k=2 new
+    assert b.n == len(pairs)
+    # an overflow record is retried, the others reused
+    _run(tiny_cfg, people, pairs, Counting(fail_on=[2]), ks=[0])
+    out = tiny_cfg.run_dir / "rq2"
+    assert sum(r["verdict"] == "overflow" for r in _records(out)) == 1
+    b = Counting()
+    _run(tiny_cfg, people, pairs, b, resume=True, ks=[0])
+    assert b.n == 1
+    assert not any(r["verdict"] == "overflow" for r in _records(out))
+    assert len(_records(out)) == len(pairs)
+    # a truncated last line is ignored and that record rerun
+    path = out / "responses.jsonl"
+    path.write_text(path.read_text()[:-20])
+    b = Counting()
+    _run(tiny_cfg, people, pairs, b, resume=True, ks=[0])
+    assert b.n == 1 and len(_records(out)) == len(pairs)

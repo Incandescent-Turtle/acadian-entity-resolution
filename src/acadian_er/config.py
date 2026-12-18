@@ -209,6 +209,7 @@ class RQ2Config:
     old_method_min_criteria: int = 4
     max_pairs: int | None = None
     include_unsure: bool = False  # send `unsure` pairs to the model too (they are in no metric)
+    resume: bool = False          # reuse valid records of an earlier responses.jsonl (same prompt hash)
     bootstrap_resamples: int = 2000   # paired k=2 - k=0 bootstrap; 0 disables
     # rq2-profile: which RQ1 matchers to profile (empty = every rq1.methods entry) and the
     # rank at or below which a pair counts as "found"

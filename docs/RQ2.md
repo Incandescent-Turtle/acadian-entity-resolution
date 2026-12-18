@@ -134,9 +134,11 @@ faithfulness: the share of citations whose ID exists in the context with a match
 the share of replies whose citations are all faithful. Bootstrap CIs and paired k=2 − k=0
 differences as for RQ1 (`evaluation/bootstrap.py`): pairs are resampled, the same resample for
 both k, over pairs with a scored row at both k (the others are counted as incomplete). `unsure`
-pairs are not sent to the model (`rq2.include_unsure`). A reply that did not fit the context window
+pairs are sent to the model only when `rq2.include_unsure` is true. A reply that did not fit the context window
 gets verdict `overflow`: it is left out of every metric and counted in `n_overflow` (`n_pairs` =
-scored rows). Rerun about 30 pairs 3 times per hosted model
+scored rows). The pairs the labeller marked `unsure` get their own exploratory table: the share of
+each verdict per source and k, and whether a pair's verdict changes with k. They have no ground
+truth, so these verdicts are never scored as right or wrong. Rerun about 30 pairs 3 times per hosted model
 to measure stability.
 
 ## Analysis plan (agreed 2026-12-18)
@@ -198,6 +200,9 @@ acadian-er rq2 --config configs/rq2_ollama.yaml              # or rq2_ollama_jel
 acadian-er rq2-synthetic --config configs/dev_synthetic.yaml
 ```
 
+To continue an interrupted `rq2` run, set `rq2.resume: true` (or add it to the config). Records already in
+`responses.jsonl` are reused without a model call when their prompt is unchanged and they are not an error or overflow; the rest are run.
+
 The log of `rq2-candidates` prints per source the quota, target, pairs available, proposed (drawn,
 including duplicates), kept (new) and same-tree. Run `rq2-synthetic` with each backend before the
 first real run.
@@ -210,6 +215,7 @@ first real run.
 | `summary_by_source.csv` | per k and pair source |
 | `summary_by_name_relation.csv`, `summary_by_family_decisive.csv` | per k; exploratory |
 | `paired_k_comparison.csv` | k=2 − k=0 for precision, recall, F1, accuracy on decided: difference, 95% bootstrap CI (`rq2.bootstrap_resamples`, 0 disables), `n_pairs`, `n_incomplete` |
+| `summary_unsure.csv`, `unsure_by_k.csv` | only when `unsure` pairs were run: verdict counts and shares per source and k; per pair, the verdict at each k and whether it changes (keys and verdicts only; exploratory, not scored) |
 | `min_correct_k.csv` | per pair, the smallest k with a correct verdict (empty = none) |
 
 Model and server versions are pinned in the config; `manifest.json` records the commits. The

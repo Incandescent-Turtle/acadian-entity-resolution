@@ -73,6 +73,41 @@ def verification_metrics(rows: pd.DataFrame, by: list[str] | None = None) -> pd.
     return pd.DataFrame(out, columns=cols)
 
 
+_VERDICTS = ["match", "not_match", "insufficient", "invalid", OVERFLOW]
+
+
+def unsure_summary(rows: pd.DataFrame) -> pd.DataFrame:
+    """Exploratory: verdict counts and shares of the gold-`unsure` rows, per (source, k) plus an
+    `all` source row per k. No ground truth, so nothing here is a score."""
+    u = rows[rows["gold"] == "unsure"]
+    out = []
+    for label, part in [(s, u[u["source"] == s]) for s in sorted(u["source"].dropna().unique())] + [("all", u)]:
+        for k, g in part.groupby("k"):
+            row = {"source": label, "k": int(k), "n": len(g)}
+            for v in _VERDICTS:
+                row[f"n_{v}"] = int((g["verdict"] == v).sum())
+            for v in _VERDICTS:
+                row[f"share_{v}"] = row[f"n_{v}"] / len(g)
+            out.append(row)
+    cols = ["source", "k", "n", *[f"n_{v}" for v in _VERDICTS], *[f"share_{v}" for v in _VERDICTS]]
+    out.sort(key=lambda r: (r["source"] == "all", r["source"], r["k"]))
+    return pd.DataFrame(out, columns=cols)
+
+
+def unsure_by_k(rows: pd.DataFrame, ks: list[int]) -> pd.DataFrame:
+    """Exploratory: one row per gold-`unsure` pair with its verdict at each k, and `changes_with_k`
+    (the verdicts, ignoring invalid / overflow, are not all equal). Keys and verdicts only."""
+    u = rows[rows["gold"] == "unsure"]
+    wide = u.pivot_table(index=["pair_id", "source"], columns="k", values="verdict", aggfunc="first")
+    wide = wide.reindex(columns=list(ks)).reset_index()
+    wide.columns = ["pair_id", "source", *[int(k) for k in ks]]
+    def changes(r):
+        vals = {r[k] for k in ks if isinstance(r[k], str) and r[k] not in ("invalid", OVERFLOW)}
+        return len(vals) > 1
+    wide["changes_with_k"] = [changes(r) for _, r in wide.iterrows()]
+    return wide.rename(columns={k: str(k) for k in ks})
+
+
 def group_rows(rows: pd.DataFrame, groups: dict[str, tuple[str, ...] | None] = GROUPS) -> pd.DataFrame:
     """`rows` stacked once per group in `groups`, with a `group` column (a row appears in every
     group whose sources include its `source`)."""

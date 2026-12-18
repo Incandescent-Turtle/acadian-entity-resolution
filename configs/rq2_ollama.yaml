@@ -11,6 +11,8 @@ data:
   snapshot_dir: data/snapshots/webtrees
 
 rq2:
+  # pairs the labeller marked unsure are run too, as an exploratory extra (never scored)
+  include_unsure: true
   backend:
     kind: ollama
     model: llama3.1:8b-instruct-q4_K_M

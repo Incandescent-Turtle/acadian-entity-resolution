@@ -33,6 +33,7 @@ from ..rq2 import sources
 from ..rq2 import (GROUPS, ContextOverflowError, LabelledPair, build_context, group_rows,
                    min_correct_k, paired_bootstrap, build_prompt, check_faithfulness, make_backend,
                    parse_response, read_labels, verification_metrics, write_labels)
+from ..rq2 import unsure_by_k, unsure_summary
 from ..rq2.backends import LLMBackend
 
 
@@ -180,6 +181,24 @@ def synthetic_labelled_pairs(cfg: Config, n: int) -> tuple[list[Personne], list[
     return pop.personnes, pairs
 
 
+def _is_error_record(rec: dict) -> bool:
+    """A stored answer that must be retried on resume: overflow, or no reply at all."""
+    return rec.get("verdict") == "overflow" or (rec.get("verdict") == "invalid" and not rec.get("reply"))
+
+
+def _read_stored(path, log) -> dict:
+    stored = {}
+    for n, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+        if not line.strip():
+            continue
+        try:
+            rec = json.loads(line)
+            stored[(rec["pair_id"], rec["k"])] = rec
+        except (json.JSONDecodeError, KeyError, TypeError):
+            log(f"  ignoring corrupt or truncated line {n} of {path.name}")
+    return stored
+
+
 def stage_verify(cfg: Config, people: list[Personne] | None = None,
                  pairs: list[LabelledPair] | None = None, backend: LLMBackend | None = None,
                  log=print) -> pd.DataFrame:
@@ -197,40 +216,67 @@ def stage_verify(cfg: Config, people: list[Personne] | None = None,
     index = indexer(people)
     out = rq2_dir(cfg)
     out.mkdir(parents=True, exist_ok=True)
+    path = out / "responses.jsonl"
+    items = []   # (pair, k, ctx, user prompt hash), in the order pairs then k
+    for pair in pairs:
+        if pair.a not in index or pair.b not in index:
+            log(f"  skipping {pair.pair_id}: person not in population")
+            continue
+        for k in rc.ks:
+            ctx = build_context(index[pair.a], index[pair.b], index, k)
+            system, user = build_prompt(ctx)
+            items.append((pair, k, ctx, system, user, hashlib.sha1(user.encode()).hexdigest()))
+    stored = _read_stored(path, log) if rc.resume and path.exists() else {}
+    slots: list[dict | None] = []
+    for pair, k, _ctx, _system, _user, sha in items:
+        old = stored.get((pair.pair_id, k))
+        slots.append(old if old is not None and old.get("prompt_sha1") == sha
+                     and not _is_error_record(old) else None)
+    n_reused = sum(r is not None for r in slots)
+    with open(path, "w", encoding="utf-8") as f:
+        # a resumed run keeps only the reused lines (retried or changed ones are dropped), then appends
+        for old, (pair, *_rest) in zip(slots, items):
+            if old is not None:
+                old = {**old, "gold": pair.label, "source": pair.source,
+                       "other_sources": pair.other_sources, "name_relation": pair.name_relation,
+                       "family_decisive": pair.family_decisive, "same_tree": pair.same_tree}
+                f.write(json.dumps(old, ensure_ascii=False) + "\n")
+        f.flush()
     rows = []
-    with open(out / "responses.jsonl", "w", encoding="utf-8") as f:
-        for pair in pairs:
-            if pair.a not in index or pair.b not in index:
-                log(f"  skipping {pair.pair_id}: person not in population")
+    with open(path, "a", encoding="utf-8") as f:
+        for i, (pair, k, ctx, system, user, sha) in enumerate(items):
+            if slots[i] is not None:
+                rows.append({**slots[i], "gold": pair.label, "source": pair.source,
+                             "other_sources": pair.other_sources, "name_relation": pair.name_relation,
+                             "family_decisive": pair.family_decisive, "same_tree": pair.same_tree})
                 continue
-            for k in rc.ks:
-                ctx = build_context(index[pair.a], index[pair.b], index, k)
-                system, user = build_prompt(ctx)
-                overflow = False
-                try:
-                    reply = backend.complete(system, user)
-                except ContextOverflowError as exc:   # no answer: counted apart, in no metric
-                    reply, overflow = "", True
-                    log(f"  context overflow on {pair.pair_id} k={k}: {exc}")
-                except Exception as exc:  # network / server errors: recorded, not fatal
-                    reply = ""
-                    log(f"  backend error on {pair.pair_id} k={k}: {exc}")
-                v = parse_response(reply)
-                if overflow:
-                    v = dataclasses.replace(v, verdict="overflow", error="context overflow")
-                faith = check_faithfulness(v.evidence, ctx)
-                # pair metadata is for the analysis only; it never reaches the prompt
-                record = {"pair_id": pair.pair_id, "k": k, "gold": pair.label,
-                          "source": pair.source, "other_sources": pair.other_sources,
-                          "name_relation": pair.name_relation,
-                          "family_decisive": pair.family_decisive, "same_tree": pair.same_tree,
-                          "verdict": v.verdict, "n_facts": len(ctx.facts),
-                          "n_cited": faith.n_cited, "n_faithful": faith.n_faithful,
-                          "unsupported": faith.unsupported, "evidence": v.evidence,
-                          "rationale": v.rationale, "parse_error": v.error,
-                          "prompt_sha1": hashlib.sha1(user.encode()).hexdigest(), "reply": reply}
-                f.write(json.dumps(record, ensure_ascii=False) + "\n")
-                rows.append(record)
+            overflow = False
+            try:
+                reply = backend.complete(system, user)
+            except ContextOverflowError as exc:   # no answer: counted apart, in no metric
+                reply, overflow = "", True
+                log(f"  context overflow on {pair.pair_id} k={k}: {exc}")
+            except Exception as exc:  # network / server errors: recorded, not fatal
+                reply = ""
+                log(f"  backend error on {pair.pair_id} k={k}: {exc}")
+            v = parse_response(reply)
+            if overflow:
+                v = dataclasses.replace(v, verdict="overflow", error="context overflow")
+            faith = check_faithfulness(v.evidence, ctx)
+            # pair metadata is for the analysis only; it never reaches the prompt
+            record = {"pair_id": pair.pair_id, "k": k, "gold": pair.label,
+                      "source": pair.source, "other_sources": pair.other_sources,
+                      "name_relation": pair.name_relation,
+                      "family_decisive": pair.family_decisive, "same_tree": pair.same_tree,
+                      "verdict": v.verdict, "n_facts": len(ctx.facts),
+                      "n_cited": faith.n_cited, "n_faithful": faith.n_faithful,
+                      "unsupported": faith.unsupported, "evidence": v.evidence,
+                      "rationale": v.rationale, "parse_error": v.error,
+                      "prompt_sha1": sha, "reply": reply}
+            f.write(json.dumps(record, ensure_ascii=False) + "\n")
+            f.flush()   # a killed run leaves only complete lines
+            rows.append(record)
+    log(f"  responses: {n_reused} reused from a previous run, {len(rows) - n_reused} run")
     df = pd.DataFrame(rows, columns=RECORD_COLUMNS)
     summary = verification_metrics(df)
     summary.to_csv(out / "summary.csv", index=False)
@@ -259,6 +305,13 @@ def stage_verify(cfg: Config, people: list[Personne] | None = None,
         paired.to_csv(out / "paired_k_comparison.csv", index=False)
         sections += ["## Paired k=2 minus k=0 (bootstrap over pairs with a scored row at both k)",
                      markdown_table(paired)]
+    if (df["gold"] == "unsure").any():
+        un_sum = unsure_summary(df)
+        un_sum.to_csv(out / "summary_unsure.csv", index=False)
+        unsure_by_k(df, list(rc.ks)).to_csv(out / "unsure_by_k.csv", index=False)
+        sections += ["## Pairs the labeller could not decide (exploratory; verdicts are not scored)",
+                     markdown_table(un_sum),
+                     "These pairs have no ground truth, so the verdicts above are not evidence of correctness."]
     (out / "report.md").write_text("\n\n".join(sections) + "\n", encoding="utf-8")
     write_manifest(cfg, out, stage="rq2", backend=backend.name, n_pairs=len(pairs))
     log(f"RQ2 report written to {out / 'report.md'}")

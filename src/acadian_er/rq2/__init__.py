@@ -6,12 +6,12 @@ from .context import Fact, PairContext, build_context
 from .faithfulness import check_faithfulness
 from .labels import LabelledPair, read_labels, write_labels
 from .metrics import (GROUPS, found_vs_min_k, group_rows, min_correct_k, paired_bootstrap,
-                      read_responses, verification_metrics)
+                      read_responses, unsure_by_k, unsure_summary, verification_metrics)
 from .parse import Verdict, parse_response
 from .prompt import build_prompt
 from .sources import select_pairs
 
 __all__ = ["ContextOverflowError", "GROUPS", "group_rows", "paired_bootstrap", "FakeBackend", "LLMBackend", "OllamaBackend", "OpenAICompatBackend", "make_backend",
            "Fact", "PairContext", "build_context", "check_faithfulness", "LabelledPair",
-           "read_labels", "write_labels", "verification_metrics", "found_vs_min_k", "min_correct_k", "read_responses", "Verdict", "parse_response",
+           "read_labels", "write_labels", "verification_metrics", "unsure_summary", "unsure_by_k", "found_vs_min_k", "min_correct_k", "read_responses", "Verdict", "parse_response",
            "build_prompt", "select_pairs"]
