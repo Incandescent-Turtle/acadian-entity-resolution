@@ -328,7 +328,7 @@ def audit_snapshot(sdir: Path, uid_pairs: pd.DataFrame, cfg, out: list[str]) -> 
 
     # candidates: list sizes and blocking recall on UID pairs
     cand = IndexCandidats(people)
-    lists = {k: cand.candidats(index[k]) for k in sample}
+    lists = {k: cand.candidats(index[k], exclure_meme_arbre=True) for k in sample}
     sizes = pd.Series([len(v) for v in lists.values()])
     # overlap between trees (assumption 8): a candidate with the same name, and with the same
     # name and birth year (both known), as a rough upper/lower view of cross-tree duplicates
@@ -343,7 +343,7 @@ def audit_snapshot(sdir: Path, uid_pairs: pd.DataFrame, cfg, out: list[str]) -> 
     for a, pa, b, pb in in_snap.sample(min(SAMPLE, len(in_snap)), random_state=0).itertuples(index=False):
         p, q = index[(a, pa)], index[(b, pb)]
         n_checked += 1
-        hits += (b, pb) in set(cand.candidats(p))
+        hits += (b, pb) in set(cand.candidats(p, exclure_meme_arbre=True))
         same_name += p.nom_norm == q.nom_norm
         same_birth += bool(p.faits.get("BIRT")) and p.faits.get("BIRT") == q.faits.get("BIRT")
     out += ["### Candidates (`IndexCandidats`)",

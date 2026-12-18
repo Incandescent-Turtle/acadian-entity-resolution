@@ -21,12 +21,48 @@ def git_commit() -> str | None:
         return None
 
 
+def library_git_state() -> dict:
+    """The library's git commit and whether its working tree has uncommitted changes, found from
+    where the package is installed (an editable install points at the checkout). Makes feature
+    drift visible: a run made with an uncommitted library is flagged."""
+    import json
+    from importlib.metadata import PackageNotFoundError, distribution
+    from urllib.parse import unquote, urlparse
+
+    import genealogie_acadienne
+
+    # A pinned (git) install records its commit in direct_url.json (PEP 610). Asking git where it
+    # is installed would find the PROJECT's repository (.venv lives inside it) and report its commit.
+    try:
+        info = json.loads(distribution("genealogie-acadienne").read_text("direct_url.json") or "{}")
+    except (PackageNotFoundError, ValueError):
+        info = {}
+    if "vcs_info" in info:
+        return {"library_git_commit": info["vcs_info"].get("commit_id"),
+                "library_uncommitted_changes": False}
+    if info.get("dir_info", {}).get("editable") and info.get("url", "").startswith("file://"):
+        where = unquote(urlparse(info["url"]).path)
+    else:
+        where = str(Path(genealogie_acadienne.__file__).resolve().parent)
+
+    def git(*args: str) -> str | None:
+        try:
+            out = subprocess.run(["git", "-C", where, *args], capture_output=True, text=True, check=True)
+            return out.stdout.strip()
+        except (OSError, subprocess.CalledProcessError):
+            return None
+
+    commit, status = git("rev-parse", "HEAD"), git("status", "--porcelain")
+    return {"library_git_commit": commit,
+            "library_uncommitted_changes": None if status is None else bool(status)}
+
+
 def write_manifest(cfg: Config, out_dir: Path, **extra) -> None:
     out_dir.mkdir(parents=True, exist_ok=True)
     (out_dir / "config.yaml").write_text(yaml.safe_dump(config_to_dict(cfg), sort_keys=False),
                                          encoding="utf-8")
     manifest = {"created": datetime.now(timezone.utc).isoformat(timespec="seconds"),
-                "git_commit": git_commit(), "seed": cfg.seed, **extra}
+                "git_commit": git_commit(), **library_git_state(), "seed": cfg.seed, **extra}
     (out_dir / "manifest.json").write_text(json.dumps(manifest, indent=2), encoding="utf-8")
 
 

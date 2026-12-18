@@ -6,14 +6,23 @@ given names, as in the library's blocking):
 
   exact              the normalised words themselves
   variants           the library's variant keys (`cles_noms_famille`, `cles_prenoms`)
+  graded             the library's graded comparison (FONEM as phonetic code). As a KEY set (bucket sizes,
+                     relatives): original spelling + variant keys + FONEM codes, the same keys as the
+                     variant-aware candidate index. As a PAIR test (match rates): surname level >=
+                     PHONETIQUE and given-name level >= PARTIEL (at least one given name in common)
   soundex, daitch_mokotoff, fonem, double_metaphone   the phonetic baselines
   beider_morse       abydos BeiderMorse (language detected, approximate matching); opt-in, slow
 
-Three sets of same-person pairs (all outside the ignored trees):
+Sets of same-person pairs (all outside the ignored trees):
   old_method   `person_comparisons`, n_criteria >= --min-criteria. BIASED: the old
                method only compared people with IDENTICAL normalised full names.
-  structural   structurally matched pairs (unlabelled, noisy), made here: different trees, same sex and
-               birth year, same father's and mother's full names (own name unconstrained).
+  structural_exact_parents   (name-selected, biased) different trees, same sex and birth year, same
+               father's and mother's full names. Choosing by identical parents' names favours trees
+               that write names consistently, so it understates what variant / phonetic keys add.
+  shared_citation   (name-independent) cross-tree records citing the same source title, PAGE, event and
+               full date (library `paires_meme_citation`).
+  same_marriage     (name-independent) cross-tree couples with the same exact marriage date; paired
+               persons have the same sex and birth year, spouses' birth years agree when both known.
   tier1_clones --n-clones real people, name-perturbed with the benchmark's tier-1 rule
                (this tier is about to be redefined; label results accordingly).
 
@@ -25,7 +34,12 @@ and both (= recall as a search key). Bucket size = how many OTHER people share a
 Also lists, per encoder, the surname-spelling pairs it merges that the library's
 variant key does not, and the ones it misses (CSV).
 
-    uv run python scripts/name_search_eval.py --config configs/rq1_webtrees.yaml
+Relatives: for every pair set the same encoders are applied to the father's, mother's and spouse's
+names (the corresponding relative on each side, when both exist; with several spouses, any pairing
+counts; for same_marriage the spouse is the one of the matched marriage). Outputs: summary.csv,
+pair_sets.csv, table.md, sample_<set>.csv (40 seeded pairs with names: gitignored real data).
+
+    uv run python scripts/name_search_eval.py --config configs/rq1_webtrees.yaml --out results/name_search_unbiased
 """
 
 from __future__ import annotations
@@ -44,13 +58,16 @@ import numpy as np
 import pandas as pd
 from _realdata import ignored_tree_ids, md_table, pct
 from abydos.phonetic import BeiderMorse
-from acadian_er.baselines.phonetic import ENCODERS, name_codes, surname_words
+from acadian_er.baselines.name_pairs import citation_pairs, same_marriage_pairs
+from acadian_er.baselines.phonetic import ENCODERS, fonem_code, name_codes, surname_words
 from acadian_er.benchmark.tiers import t1_name
 from acadian_er.config import load_config
 from acadian_er.data import load_population
 from acadian_er.evaluation.report import write_manifest
 from genealogie_acadienne import Personne
-from genealogie_acadienne.commun.variantes import cle_nom_famille, cles_noms_famille, cles_prenoms, nom_famille_probable
+from genealogie_acadienne.commun.variantes import (
+    NiveauNom, cle_nom_famille, cles_nom, cles_noms_famille, cles_prenoms, comparer_cles, nom_famille_probable,
+)
 from genealogie_acadienne.commun.voisinage import Cle, cle, indexer, proches_par_role
 
 Keys = tuple[frozenset[str], frozenset[str]]
@@ -80,9 +97,29 @@ def variant_keys(p: Personne) -> Keys:
     return frozenset(surn), frozenset(givn)
 
 
+def graded_keys(p: Personne) -> Keys:
+    """Keys of the graded comparison: for each name, original spellings, variant keys, FONEM codes."""
+    surn: set[str] = set()
+    givn: set[str] = set()
+    for nom, famille in _names(p):
+        k = cles_nom(nom, famille)
+        surn |= k.textes_famille | k.cles_noms_famille | {fonem_code(t) for t in k.textes_famille}
+        givn |= k.prenoms | k.cles_prenoms | {fonem_code(t) for t in k.prenoms}
+    return frozenset(x for x in surn if x), frozenset(x for x in givn if x)
+
+
+def graded_pair_hits(x: Personne, y: Personne) -> tuple[bool, bool]:
+    """(surname hit, given-name hit) of the graded comparison of two people's own names."""
+    r = comparer_cles(cles_nom(x.nom_complet, x.nom_famille or None),
+                      cles_nom(y.nom_complet, y.nom_famille or None), fonem_code)
+    return r.noms_famille >= NiveauNom.PHONETIQUE, r.prenoms >= NiveauNom.PARTIEL
+
+
 def key_fn(name: str) -> KeyFn:
     if name == "variants":
         return variant_keys
+    if name == "graded":
+        return graded_keys
     enc = lru_cache(maxsize=None)(WORD_ENCODERS[name])
     return lambda p: name_codes(p, enc)
 
@@ -143,8 +180,11 @@ def tier1_pairs(population: list[Personne], cfg, n: int, seed: int) -> tuple[lis
 def match_rates(pairs: list, fn: KeyFn) -> dict[str, float]:
     s = g = b = 0
     for x, y in pairs:
-        (sx, gx), (sy, gy) = fn(x), fn(y)
-        hit_s, hit_g = bool(sx & sy), bool(gx & gy)
+        if fn is graded_keys:
+            hit_s, hit_g = graded_pair_hits(x, y)
+        else:
+            (sx, gx), (sy, gy) = fn(x), fn(y)
+            hit_s, hit_g = bool(sx & sy), bool(gx & gy)
         s += hit_s
         g += hit_g
         b += hit_s and hit_g
@@ -203,6 +243,39 @@ def spelling_pairs(population: list[Personne], encoders: list[str], min_people: 
     return pd.DataFrame(rows)
 
 
+def relatives(p: Personne, role: str, index: dict, spouse: Personne | None = None, use_spouse: bool = False) -> list[Personne]:
+    if role == "spouse":
+        if use_spouse:
+            return [spouse] if spouse is not None else []
+        return proches_par_role(p, index)["conjoints"]
+    return proches_par_role(p, index)["pere" if role == "father" else "mere"]
+
+
+def relative_rates(pairs: list, role: str, index: dict, keys: list[Keys], pos: dict[Cle, int],
+                   spouses: dict | None = None) -> dict[str, float]:
+    n = hit = ident = 0
+    for x, y in pairs:
+        sp = spouses.get((cle(x), cle(y))) if spouses else None
+        la = relatives(x, role, index, sp[0] if sp else None, bool(spouses))
+        lb = relatives(y, role, index, sp[1] if sp else None, bool(spouses))
+        if not la or not lb:
+            continue
+        n += 1
+        ident += any(u.nom_norm and u.nom_norm == v.nom_norm for u in la for v in lb)
+        hit += any(keys[pos[cle(u)]][0] & keys[pos[cle(v)]][0] and keys[pos[cle(u)]][1] & keys[pos[cle(v)]][1]
+                   for u in la for v in lb)
+    return {"n": n, "both": hit / max(n, 1), "identical": ident / max(n, 1)}
+
+
+def describe(p: Personne, index: dict, matched: Personne | None = None) -> dict:
+    roles = proches_par_role(p, index)
+    mar = "; ".join(f"{m.get('date') or m.get('annee')} @ {m.get('lieu') or ''}" for m in p.mariages)
+    return {"tree": p.tree_id, "id": p.person_id, "name": p.nom_complet, "alt_names": " | ".join(p.noms_alternatifs), "sex": p.sexe,
+            "birth": f"{p.dates.get('BIRT') or p.faits.get('BIRT')} @ {p.lieux.get('BIRT') or ''}", "marriages": mar,
+            "father": " | ".join(q.nom_complet for q in roles["pere"]), "mother": " | ".join(q.nom_complet for q in roles["mere"]),
+            "spouses": " | ".join(q.nom_complet for q in roles["conjoints"])}
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--config", default="configs/rq1_webtrees.yaml")
@@ -210,9 +283,11 @@ def main() -> None:
     ap.add_argument("--min-criteria", type=int, default=4)
     ap.add_argument("--n-clones", type=int, default=2000)
     ap.add_argument("--bucket-sample", type=int, default=10000)
+    ap.add_argument("--max-group", type=int, default=4)
+    ap.add_argument("--sample-pairs", type=int, default=40)
     # beider_morse is opt-in: on the full population it ran for more than 10 minutes without finishing.
     default_encoders = [e for e in WORD_ENCODERS if e != "beider_morse"]
-    ap.add_argument("--encoders", nargs="*", default=default_encoders[:1] + ["variants"] + default_encoders[1:])
+    ap.add_argument("--encoders", nargs="*", default=default_encoders[:1] + ["variants", "graded"] + default_encoders[1:])
     args = ap.parse_args()
     cfg = load_config(args.config)
     t0 = time.time()
@@ -222,16 +297,35 @@ def main() -> None:
     assert not any(k[0] in ignored for k in people), "the snapshot should not hold ignored trees"
     print(f"{len(population):,} people loaded in {time.time() - t0:.0f} s")
 
-    sets = {}
+    from genealogie_acadienne.donnees.source_parquet import TABLES_PAR_DEFAUT, ouvrir_connexion
+    from genealogie_acadienne.pipeline.trouver_erreurs import paires_meme_citation
+    with ouvrir_connexion(cfg.data.parquet_dir, tuple(TABLES_PAR_DEFAUT) + ("sources",)) as conn:
+        cit_df = paires_meme_citation(conn, memes_arbres=False)
+
+    sets: dict[str, list] = {}
     sets["old_method"], info_old = old_method_pairs(Path(cfg.data.parquet_dir), ignored, args.min_criteria, people)
-    sets["structural"], info_str = structural_pairs(population)
+    sets["structural_exact_parents"], info_str = structural_pairs(population)
+    sets["shared_citation"], info_cit = citation_pairs(cit_df, people, args.max_group)
+    mar4, info_mar = same_marriage_pairs(population, args.max_group)
+    sets["same_marriage"] = [(a, b) for a, b, _, _ in mar4]
+    spouses = {(cle(a), cle(b)): (sa, sb) for a, b, sa, sb in mar4}
     sets["tier1_clones"], info_t1 = tier1_pairs(population, cfg, args.n_clones, cfg.seed)
-    infos = {"old_method": info_old, "structural": info_str, "tier1_clones": info_t1}
+    infos = {"old_method": info_old, "structural_exact_parents (name-selected, biased)": info_str,
+             "shared_citation (name-independent)": info_cit, "same_marriage (name-independent)": info_mar, "tier1_clones": info_t1}
+    for name in ("shared_citation", "same_marriage"):
+        info = infos[f"{name} (name-independent)"]
+        info["identical_full_name"] = float(np.mean([a.nom_norm == b.nom_norm for a, b in sets[name]]))
     print(infos)
 
+    index = {cle(p): p for p in population}
+    pos = {cle(p): i for i, p in enumerate(population)}
+    rel_sets = [s for s in sets if s not in ("old_method", "tier1_clones")]
     rng = random.Random(cfg.seed)
     sample = rng.sample(range(len(population)), min(args.bucket_sample, len(population)))
+    samples = {s: random.Random(cfg.seed).sample(sets[s], min(args.sample_pairs, len(sets[s]))) for s in ("shared_citation", "same_marriage")}
+    sample_match: dict[str, dict[int, dict]] = {s: {i: {} for i in range(len(v))} for s, v in samples.items()}
     rows = []
+    rel_stats: dict = {}
     for name in args.encoders:
         t = time.time()
         fn = key_fn(name)
@@ -245,6 +339,15 @@ def main() -> None:
         for sname, pairs in sets.items():
             for k, v in match_rates(pairs, fn).items():
                 row[f"{sname}_{k}"] = v
+        for sname in rel_sets:
+            for role in ("father", "mother", "spouse"):
+                r = relative_rates(sets[sname], role, index, keys, pos, spouses if sname == "same_marriage" and role == "spouse" else None)
+                row[f"{sname}_{role}_both"] = r["both"]
+                rel_stats[(sname, role)] = r
+        for sname, pairs in samples.items():
+            for i, (x, y) in enumerate(pairs):
+                (sx, gx), (sy, gy) = fn(x), fn(y)
+                sample_match[sname][i][f"match_{name}"] = bool(sx & sy) and bool(gx & gy)
         rows.append(row)
         print(f"  {name}: {time.time() - t:.0f} s")
         del keys
@@ -253,29 +356,64 @@ def main() -> None:
     out.mkdir(parents=True, exist_ok=True)
     summary.to_csv(out / "summary.csv", index=False)
 
-    spell = spelling_pairs(population, [e for e in args.encoders if e not in ("exact", "variants")])
+    ps = []
+    for sname, pairs in sets.items():
+        d = {"set": sname, "pairs": len(pairs), "identical_own_name": float(np.mean([a.nom_norm == b.nom_norm for a, b in pairs]))}
+        for role in ("father", "mother", "spouse"):
+            if (sname, role) in rel_stats:
+                d[f"{role}_pairs"] = rel_stats[(sname, role)]["n"]
+                d[f"{role}_identical"] = rel_stats[(sname, role)]["identical"]
+        ps.append(d)
+    pd.DataFrame(ps).to_csv(out / "pair_sets.csv", index=False)
+
+    for sname, pairs in samples.items():
+        recs = []
+        for i, (x, y) in enumerate(pairs):
+            rec = {"pair": i, **{f"a_{k}": v for k, v in describe(x, index).items()}, **{f"b_{k}": v for k, v in describe(y, index).items()},
+                   "identical_own_name": x.nom_norm == y.nom_norm, **sample_match[sname][i]}
+            recs.append(rec)
+        pd.DataFrame(recs).to_csv(out / f"sample_{sname}.csv", index=False)
+
+    spell = spelling_pairs(population, [e for e in args.encoders if e not in ("exact", "variants", "graded")])
     spell["weight"] = spell["people_a"] + spell["people_b"]
     spell.sort_values(["encoder", "kind", "weight"], ascending=[True, True, False]).to_csv(out / "spelling_pairs.csv", index=False)
 
+    labels = {"old_method": "old-method (identical names)", "structural_exact_parents": "structural_exact_parents (name-selected, biased)",
+              "shared_citation": "shared_citation", "same_marriage": "same_marriage", "tier1_clones": "tier-1 clones"}
+    lines = ["# Name search by encoder\n", "## Pair sets (identical own-name rate = the bias indicator)\n"]
+    pst = pd.DataFrame(ps)
+    pst["set"] = pst["set"].map(labels)
+    pst["identical_own_name"] = pst["identical_own_name"].map(pct)
+    for c in [c for c in pst.columns if c.endswith("_identical")]:
+        pst[c] = pst[c].map(lambda v: "" if pd.isna(v) else pct(v))
+    lines.append(md_table(pst.astype(object).where(pst.notna(), "").map(lambda v: str(int(v)) if isinstance(v, float) and v.is_integer() else v)))
+    lines.append("\n## Own names: share of pairs sharing a surname key / a given-name key / both (= recall)\n")
     table = pd.DataFrame({"encoder": summary["encoder"]})
-    for sname, label in (("old_method", "A old-method pairs"), ("structural", "B structurally matched pairs"), ("tier1_clones", "C tier-1 clones")):
-        n = len(sets[sname])
+    for sname, label in labels.items():
         for k, short in (("surname", "surn"), ("given", "givn"), ("both", "both")):
-            table[f"{label} {short} (n={n})" if short == "surn" else f"{label} {short}"] = summary[f"{sname}_{k}"].map(pct)
-    table["surname bucket med / p90"] = [f"{m:.0f} / {q:.0f}" for m, q in zip(summary["surname_bucket_median"], summary["surname_bucket_p90"])]
-    table["name bucket med / p90"] = [f"{m:.0f} / {q:.0f}" for m, q in zip(summary["name_bucket_median"], summary["name_bucket_p90"])]
-    lines = ["# Name search by encoder\n", md_table(table), "\n## Pair sets\n"]
+            table[f"{sname} {short}"] = summary[f"{sname}_{k}"].map(pct)
+    lines.append(md_table(table))
+    lines.append("\n## Relatives: share of pairs whose father / mother / spouse share a surname and a given-name key (only pairs where both sides have that relative)\n")
+    rel = pd.DataFrame({"encoder": summary["encoder"]})
+    for sname in rel_sets:
+        for role in ("father", "mother", "spouse"):
+            rel[f"{sname} {role} (n={rel_stats[(sname, role)]['n']})"] = summary[f"{sname}_{role}_both"].map(pct)
+    lines.append(md_table(rel))
+    lines.append("\n## Noise (other people sharing a key)\n")
+    noise = pd.DataFrame({"encoder": summary["encoder"],
+                          "surname bucket med / p90": [f"{m:.0f} / {q:.0f}" for m, q in zip(summary["surname_bucket_median"], summary["surname_bucket_p90"])],
+                          "name bucket med / p90": [f"{m:.0f} / {q:.0f}" for m, q in zip(summary["name_bucket_median"], summary["name_bucket_p90"])]})
+    lines.append(md_table(noise))
+    lines.append("\n## Pair-set construction\n")
     lines += [f"- {k}: {v}" for k, v in infos.items()]
     lines.append("\n## Surname spelling pairs vs the library variant key (spellings with >= 3 people)\n")
     counts = spell.groupby(["encoder", "kind"]).apply(lambda g: len(g) if g.name[1] != "agree" else int(g["people_a"].sum()),
                                                       include_groups=False).unstack().fillna(0).astype(int).reset_index()
     lines.append(md_table(counts))
-    for (enc, kind), g in spell[spell["kind"] != "agree"].groupby(["encoder", "kind"]):
-        top = g.sort_values("weight", ascending=False).head(3)
-        lines.append(f"- {enc} {kind}: " + "; ".join(f"{a}/{b}" for a, b in zip(top["spelling_a"], top["spelling_b"])))
     (out / "table.md").write_text("\n".join(lines) + "\n")
     write_manifest(cfg, out, stage="name_search_eval", args=vars(args), infos=infos)
     print("\n".join(lines))
+    print(f"total {time.time() - t0:.0f} s")
 
 
 if __name__ == "__main__":

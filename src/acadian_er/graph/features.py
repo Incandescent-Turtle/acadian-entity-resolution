@@ -1,8 +1,13 @@
 """Attribute features of ONE record (no relatives), as a fixed-size float vector.
 
 Blocks (see `FeatureEncoder.blocks`):
-  given    hashed canonical given names + their character trigrams (dit aliases included)
-  surname  hashed character trigrams of the surname spelling key(s)
+  given    hashed given-name tokens + their character trigrams (dit aliases included)
+  surname  hashed character trigrams of the surname tokens
+Both name blocks hold one slice per channel in `features.name_channels` (given_dim / surname_dim
+each; each slice normalised on its own), so the model learns how much to trust each:
+  orig      the names in their original (normalised) spelling
+  variant   the library's variant-group keys (Mary -> marie, Thibodeaux -> tibodo)
+  phonetic  FONEM codes of the given names and surnames
   sex      one-hot M / F / unknown
   years    for BIRT, BAPM, DEAT, BURI, first MARR: [present, scaled year]
   place    hashed tokens of the birth / baptism place (generic tokens like "nouvelle" skipped)
@@ -19,8 +24,9 @@ import zlib
 import numpy as np
 
 from genealogie_acadienne import Personne, normaliser
-from genealogie_acadienne.commun.variantes import cles_noms_famille, cles_prenoms, nom_famille_probable
+from genealogie_acadienne.commun.variantes import cles_nom, cles_noms_famille, cles_prenoms, nom_famille_probable
 
+from ..baselines.phonetic import fonem_code
 from ..config import FeatureConfig
 
 YEAR_FACTS = ("BIRT", "BAPM", "DEAT", "BURI", "MARR")
@@ -53,7 +59,9 @@ def first_marriage_year(p: Personne) -> int | None:
 class FeatureEncoder:
     def __init__(self, cfg: FeatureConfig):
         self.cfg = cfg
-        sizes = {"given": cfg.given_dim, "surname": cfg.surname_dim, "sex": 3,
+        self.channels = list(cfg.name_channels)
+        n = len(self.channels)
+        sizes = {"given": n * cfg.given_dim, "surname": n * cfg.surname_dim, "sex": 3,
                  "years": 2 * len(YEAR_FACTS), "place": cfg.place_dim}
         self.blocks: dict[str, slice] = {}
         start = 0
@@ -62,24 +70,41 @@ class FeatureEncoder:
             start += size
         self.dim = start
 
+    def _name_tokens(self, p: Personne, surname: str) -> dict[str, dict[str, list[str]]]:
+        """{channel: {"given": tokens, "surname": tokens}}, sorted so hashing is deterministic."""
+        nom = cles_nom(p.nom_complet, surname)
+        out: dict[str, dict[str, list[str]]] = {}
+        for channel in self.channels:
+            if channel == "orig":
+                given, surn = nom.prenoms, nom.textes_famille
+            elif channel == "variant":
+                given, surn = cles_prenoms(p.nom_complet, surname), cles_noms_famille(surname, p.nom_complet)
+            else:
+                given = {fonem_code(t) for t in nom.prenoms}
+                surn = {fonem_code(t) for t in nom.textes_famille}
+            out[channel] = {"given": sorted(t for t in given if t), "surname": sorted(t for t in surn if t)}
+        return out
+
     def encode(self, p: Personne) -> np.ndarray:
         cfg, b = self.cfg, self.blocks
         v = np.zeros(self.dim, dtype=np.float32)
         surname = nom_famille_probable(p.nom_complet, p.nom_famille)
 
-        given = v[b["given"]]
-        for token in cles_prenoms(p.nom_complet, surname):
-            given[_h("tok:" + token, cfg.given_dim)] += 1.0
-            for g in _trigrams(token):
-                given[_h("tri:" + g, cfg.given_dim)] += 0.5
-        surn = v[b["surname"]]
-        for key in cles_noms_famille(surname, p.nom_complet):
-            for g in _trigrams(key):
-                surn[_h(g, cfg.surname_dim)] += 1.0
-        for block in ("given", "surname"):
-            n = np.linalg.norm(v[b[block]])
-            if n > 0:
-                v[b[block]] /= n
+        tokens = self._name_tokens(p, surname)
+        for block, dim in (("given", cfg.given_dim), ("surname", cfg.surname_dim)):
+            for c, channel in enumerate(self.channels):
+                part = v[b[block]][c * dim:(c + 1) * dim]      # view into v
+                for token in tokens[channel][block]:
+                    if block == "given":
+                        part[_h(f"tok:{channel}:" + token, dim)] += 1.0
+                        for g in _trigrams(token):
+                            part[_h(f"tri:{channel}:" + g, dim)] += 0.5
+                    else:
+                        for g in _trigrams(token):
+                            part[_h(g if channel == "variant" else f"{channel}:" + g, dim)] += 1.0
+                norm = np.linalg.norm(part)
+                if norm > 0:
+                    part /= norm
 
         v[b["sex"].start + {"M": 0, "F": 1}.get(p.sexe, 2)] = 1.0
 

@@ -23,6 +23,7 @@ evaluation (ADR 0006).
 from __future__ import annotations
 
 from collections.abc import Callable
+from functools import lru_cache
 
 import numpy as np
 
@@ -49,6 +50,13 @@ ENCODERS: dict[str, Encoder] = {
     "fonem": lambda w: _clean([_fonem.encode(w)]),
     "double_metaphone": lambda w: _clean(_metaphone.encode(w)),
 }
+
+
+@lru_cache(maxsize=None)
+def fonem_code(word: str) -> str:
+    """FONEM code of one normalised word ("" when it has none): the `phonetique` argument the
+    library's graded name comparison and variant-aware candidate index expect (ADR 0010)."""
+    return _fonem.encode(word) or ""
 
 
 def surname_words(p: Personne) -> list[str]:

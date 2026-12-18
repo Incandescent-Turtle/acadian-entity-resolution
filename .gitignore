@@ -31,3 +31,6 @@ investigations/*/output/*
 !investigations/*/output/category_counts_before.csv
 !investigations/*/output/before_after.csv
 !investigations/*/output/blocking_stats_*.json
+
+# Local GGUF weights for Ollama
+*.gguf

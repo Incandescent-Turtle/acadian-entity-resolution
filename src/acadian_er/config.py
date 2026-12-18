@@ -49,6 +49,12 @@ class BenchmarkConfig:
     date_shift_max: int = 5
     date_drop_prob: float = 0.5
     keep_fraction: float = 0.25          # tier 4: share of relatives kept
+    # candidate lists from the library's variant-aware index (original spelling, variant groups,
+    # FONEM code) instead of the exact-key index; still ONE list shared by every method
+    variant_candidates: bool = False
+
+
+NAME_CHANNELS = ("orig", "variant", "phonetic")
 
 
 @dataclass
@@ -58,6 +64,15 @@ class FeatureConfig:
     place_dim: int = 32
     year_center: float = 1750.0
     year_scale: float = 100.0
+    # name channels, each hashed into its own slice of the given-name and surname blocks:
+    # orig = original-spelling tokens, variant = variant-group tokens, phonetic = FONEM tokens
+    name_channels: list[str] = field(default_factory=lambda: ["orig", "variant", "phonetic"])
+
+    def __post_init__(self):
+        if not self.name_channels or any(c not in NAME_CHANNELS for c in self.name_channels) \
+                or len(set(self.name_channels)) != len(self.name_channels):
+            raise ValueError(f"features.name_channels must be distinct names from {NAME_CHANNELS}, "
+                             f"got {self.name_channels!r}")
 
 
 @dataclass
@@ -81,7 +96,7 @@ class AugmentConfig:
 
 @dataclass
 class TrainConfig:
-    ks: list[int] = field(default_factory=lambda: [0, 1, 2])
+    ks: list[int] = field(default_factory=lambda: [0, 1, 2, 3])
     epochs: int = 10
     batch_size: int = 256
     anchors_per_epoch: int | None = 20_000   # None = every training node each epoch
@@ -99,12 +114,29 @@ class TextEmbeddingConfig:
     st_device: str = "auto"
 
 
+RQ1_METHODS = frozenset({
+    "criteria_own", "criteria_family", "criteria_family_variants", "exact_name",
+    "soundex", "daitch_mokotoff", "fonem", "double_metaphone",
+    "tfidf", "tfidf_family", "tfidf_variants", "tfidf_family_variants",
+    "sentence_transformer", "sentence_transformer_variants"})
+
+
+def is_known_method(name: str) -> bool:
+    return name in RQ1_METHODS or (name.startswith("rgcn_k") and name[6:].isdigit())
+
+
 @dataclass
 class RQ1Config:
     methods: list[str] = field(default_factory=lambda: [
-        "criteria_own", "criteria_family", "tfidf", "sentence_transformer", "rgcn_k0", "rgcn_k1", "rgcn_k2"])
+        "criteria_own", "criteria_family", "tfidf", "tfidf_family", "sentence_transformer", "rgcn_k0", "rgcn_k1", "rgcn_k2", "rgcn_k3"])
     recall_ks: list[int] = field(default_factory=lambda: [5, 10])
     bootstrap_resamples: int = 2000   # query resamples for the 95% CIs (0 = no CIs)
+
+    def __post_init__(self):
+        bad = [m for m in self.methods if not is_known_method(m)]
+        if bad:
+            raise ValueError(f"unknown rq1.methods {bad}; known: {sorted(RQ1_METHODS)}, "
+                             "rgcn_k<k>")
 
 
 @dataclass
@@ -120,16 +152,49 @@ class BackendConfig:
     num_ctx: int | None = None               # ollama context window in tokens (its default is small)
 
 
+CANDIDATE_SOURCES = ("shared_citation", "tfidf_names_differ", "old_method",
+                     "same_name_year_diff_parents", "random_same_surname", "tfidf_family_only")
+
+
+@dataclass
+class CandidateSource:
+    name: str
+    quota: int
+
+
+def default_candidate_sources() -> list[CandidateSource]:
+    return [CandidateSource("shared_citation", 40), CandidateSource("tfidf_names_differ", 50),
+            CandidateSource("old_method", 30), CandidateSource("same_name_year_diff_parents", 30),
+            CandidateSource("random_same_surname", 20),
+            CandidateSource("tfidf_family_only", 20)]
+
+
 @dataclass
 class RQ2Config:
     backend: BackendConfig = field(default_factory=BackendConfig)
     ks: list[int] = field(default_factory=lambda: [0, 2])
     labels_path: str = "data/rq2/labelled_pairs.jsonl"
     candidates_out: str = "data/rq2/candidates_to_label.jsonl"
-    candidate_method: str = "criteria_family"     # RQ1 ranker used to propose pairs
-    n_queries: int = 300
-    top_n: int = 3
+    # pair sources, in order; a source that falls short passes its shortfall to the next ones
+    candidate_sources: list[CandidateSource] = field(default_factory=default_candidate_sources)
+    n_queries: int = 300          # tfidf_names_differ: real people sampled as queries
+    top_n: int = 3                # tfidf_names_differ: top candidates kept per query
+    old_method_min_criteria: int = 4
     max_pairs: int | None = None
+    # rq2-profile: which RQ1 matchers to profile (empty = every rq1.methods entry) and the
+    # rank at or below which a pair counts as "found"
+    profile_methods: list[str] = field(default_factory=list)
+    profile_top_n: int = 3
+
+    def __post_init__(self):
+        bad = [m for m in self.profile_methods if not is_known_method(m)]
+        if bad:
+            raise ValueError(f"unknown rq2.profile_methods {bad}")
+        sources = [CandidateSource(**s) if isinstance(s, dict) else s for s in self.candidate_sources]
+        for s in sources:
+            if s.name not in CANDIDATE_SOURCES:
+                raise ValueError(f"unknown rq2.candidate_sources name {s.name!r}; use {CANDIDATE_SOURCES}")
+        self.candidate_sources = sources
 
 
 @dataclass

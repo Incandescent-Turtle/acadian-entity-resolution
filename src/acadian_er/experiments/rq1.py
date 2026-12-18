@@ -15,7 +15,8 @@ import pandas as pd
 from genealogie_acadienne.commun.voisinage import Cle, indexer
 
 from ..baselines import (PHONETIC_ENCODERS, EmbeddingRanker, CriteriaRanker, PhoneticRanker,
-                         SentenceTransformerEncoder, TfidfEncoder)
+                         SentenceTransformerEncoder, TfidfEncoder, VariantEmbeddingRanker,
+                         record_text_family)
 from ..baselines.base import cosine_scores
 from ..benchmark import Benchmark, build_benchmark, load_benchmark, save_benchmark
 from ..config import Config, seed_everything
@@ -23,7 +24,8 @@ from ..data import load_population
 from ..evaluation import bootstrap_tables, rank_of_target, summarise, write_ci_report, write_report
 from ..evaluation.report import write_manifest
 from ..graph import FamilyGraph, build_graph
-from ..model.train import TrainedEncoder, embed, load_encoder, save_encoder, train_encoder
+from ..model.train import (TrainedEncoder, checkpoint_matches, embed, load_encoder, save_encoder,
+                           train_encoder)
 
 
 def rq1_dir(cfg: Config) -> Path:
@@ -46,15 +48,23 @@ def _training_graph(bench: Benchmark, cfg: Config) -> tuple[FamilyGraph, set[Cle
     return build_graph(population, cfg.features), anchors
 
 
-def stage_train(cfg: Config, bench: Benchmark | None = None, log=print) -> dict[int, TrainedEncoder]:
+def stage_train(cfg: Config, bench: Benchmark | None = None, log=print,
+                only_missing: bool = False) -> dict[int, TrainedEncoder]:
+    """Train one encoder per k in train.ks. `only_missing`: keep checkpoints that already exist."""
     seed_everything(cfg.seed)
     bench = bench or load_benchmark(cfg.benchmark.out_dir)
     graph, exclude = _training_graph(bench, cfg)
     log(f"training graph: {graph.num_nodes} nodes, {graph.data.edge_index.shape[1]} edges")
     encoders = {}
     for k in cfg.train.ks:
+        path = rq1_dir(cfg) / "checkpoints" / f"rgcn_k{k}.pt"
+        if only_missing and path.exists():
+            if checkpoint_matches(path, graph.encoder.dim, cfg):
+                log(f"  k={k}: checkpoint exists, kept")
+                continue
+            log(f"  k={k}: checkpoint exists but was trained on other features: retrained")
         enc = train_encoder(graph, k, cfg, exclude=exclude, log=log)
-        save_encoder(enc, rq1_dir(cfg) / "checkpoints" / f"rgcn_k{k}.pt", graph.encoder.dim)
+        save_encoder(enc, path, graph.encoder.dim, cfg)
         encoders[k] = enc
     return encoders
 
@@ -74,7 +84,7 @@ def make_ranker(method: str, cfg: Config, people: list, needed: list[Cle],
     """Build one ranker over `people` (index of everyone that may be scored).
     `needed`: every key that will appear as a query or candidate (embedded up front)."""
     index = indexer(people)
-    if method in ("criteria_own", "criteria_family"):
+    if method in ("criteria_own", "criteria_family", "criteria_family_variants"):
         return CriteriaRanker(index, method.removeprefix("criteria_"))
     if method == "exact_name":                   # old name of criteria_family (old outputs only)
         ranker = CriteriaRanker(index, "family")
@@ -84,8 +94,14 @@ def make_ranker(method: str, cfg: Config, people: list, needed: list[Cle],
         return PhoneticRanker(method, index)
     if method == "tfidf":
         return EmbeddingRanker(TfidfEncoder(), index, needed)
+    if method == "tfidf_family":
+        return EmbeddingRanker(TfidfEncoder(), index, needed, text_fn=record_text_family, name="tfidf_family")
     if method == "sentence_transformer":
         return EmbeddingRanker(SentenceTransformerEncoder(cfg.text_embedding), index, needed)
+    if method in ("tfidf_variants", "tfidf_family_variants"):
+        return VariantEmbeddingRanker(TfidfEncoder(), index, needed, family="family" in method)
+    if method == "sentence_transformer_variants":
+        return VariantEmbeddingRanker(SentenceTransformerEncoder(cfg.text_embedding), index, needed)
     if method.startswith("rgcn_k"):
         k = int(method.removeprefix("rgcn_k"))
         enc = (encoders or {}).get(k) or load_encoder(rq1_dir(cfg) / "checkpoints" / f"rgcn_k{k}.pt", cfg)

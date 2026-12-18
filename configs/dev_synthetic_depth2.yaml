@@ -18,14 +18,14 @@ benchmark:
   n_anchors: 200
 
 train:
-  ks: [0, 1, 2]
+  ks: [0, 1, 2, 3]
   epochs: 10
   batch_size: 256
   anchors_per_epoch: 20000
   device: auto
 
 rq1:
-  methods: [criteria_own, criteria_family, tfidf, sentence_transformer, rgcn_k0, rgcn_k1, rgcn_k2]
+  methods: [criteria_own, criteria_family, tfidf, tfidf_family, sentence_transformer, rgcn_k0, rgcn_k1, rgcn_k2, rgcn_k3]
   recall_ks: [5, 10]
 
 rq2:

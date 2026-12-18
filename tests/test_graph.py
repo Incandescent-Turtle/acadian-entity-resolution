@@ -30,7 +30,7 @@ def test_ego_batch_matches_k_hop_neighbourhood(population, tiny_cfg):
     g = build_graph(population, tiny_cfg.features)
     index = indexer(population)
     centres = np.arange(0, g.num_nodes, 37)
-    for k in (0, 1, 2):
+    for k in (0, 1, 2, 3):
         batch = ego_batch(g, centres, k)
         ids = batch.node_ids.numpy()
         bounds = list(batch.centre_pos.numpy()) + [len(ids)]
@@ -65,3 +65,20 @@ def test_generic_place_tokens_ignored_specific_village_kept(tiny_cfg):
     assert not vec("Nova Scotia, Canada").any()
     assert vec("Meteghan, Nouvelle-Écosse, Canada").sum() == 1
     assert np.array_equal(vec("Meteghan, Nouvelle-Écosse, Canada"), vec("Meteghan"))
+
+
+def test_k3_batch_includes_three_hop_and_excludes_four_hop(population, tiny_cfg):
+    g = build_graph(population, tiny_cfg.features)
+    index = indexer(population)
+    centres = np.arange(0, g.num_nodes, 11)
+    n_three = n_four = 0
+    for i, c in enumerate(centres):
+        dist = voisinage(g.keys[c], index, 4)
+        batch = ego_batch(g, centres[i:i + 1], 3)
+        got = {g.keys[n] for n in batch.node_ids.numpy()}
+        three = {k for k, d in dist.items() if d == 3}
+        four = {k for k, d in dist.items() if d == 4}
+        assert three <= got and not (four & got)
+        n_three += len(three)
+        n_four += len(four)
+    assert n_three > 0 and n_four > 0      # the check is not vacuous

@@ -31,6 +31,7 @@ from genealogie_acadienne.commun.voisinage import Cle, construire_adjacence, ind
 from genealogie_acadienne.donnees.instantane import ecrire_instantane, lire_instantane
 
 from ..config import Config
+from ..baselines.phonetic import fonem_code
 from .tiers import TIERS
 
 
@@ -103,7 +104,10 @@ def build_benchmark(population: list[Personne], cfg: Config, log=print) -> Bench
             log(f"WARNING {tier}: only {len(used)} of {bc.n_anchors} anchors reached "
                 f"(pool of {len(pool)} exhausted)")
 
-    candidates_index = IndexCandidats(population)
+    # the one candidate list shared by every method (ADR 0006); variant-aware when configured:
+    # people are indexed under their original spelling, variant groups and FONEM code
+    candidates_index = IndexCandidats(population, variantes=bc.variant_candidates,
+                                      phonetique=fonem_code if bc.variant_candidates else None)
     by_key = indexer(clones)
     queries = [
         Query(tier, q, target,

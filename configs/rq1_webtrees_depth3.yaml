@@ -1,0 +1,41 @@
+# RQ1 run with 3-hop clones, for the R-GCN k=3 comparison (ADR 0013). Same snapshot as rq1_webtrees.yaml.
+#   acadian-er snapshot --config configs/rq1_webtrees.yaml
+# Defaults only, no tuning. Sized for a 6-8 GB GPU.
+name: rq1_webtrees_depth3
+seed: 0
+results_dir: results
+
+data:
+  source: snapshot
+  snapshot_dir: data/snapshots/webtrees
+  database: parquet         # where `snapshot` reads the tables: parquet | mariadb (.env)
+  parquet_dir: ../data/parquet
+
+benchmark:
+  out_dir: data/benchmarks/rq1_webtrees_depth3
+  n_anchors: 200            # per tier
+  min_fields: 4
+  min_family: 4
+  clone_depth: 3            # k=3 sensitivity: clones carry the full 3-hop neighbourhood (ADR 0013)
+  variant_candidates: true  # variant-aware candidate list (library index + FONEM), shared by all methods
+  tiers: [t0_clean, t1_name, t2_dates, t3_parent_names, t4_neighbourhood, t5_one_line]
+
+train:
+  ks: [0, 1, 2, 3]
+  epochs: 10
+  batch_size: 256
+  anchors_per_epoch: 20000
+  device: auto
+
+features:
+  name_channels: [orig, variant, phonetic]   # original spelling, variant groups, FONEM
+  year_center: 1875         # real median year is about 1895 (synthetic default: 1750)
+
+text_embedding:
+  st_model: sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2
+  st_device: auto
+
+rq1:
+  methods: [criteria_own, criteria_family, criteria_family_variants, tfidf, tfidf_variants, tfidf_family,
+            tfidf_family_variants, sentence_transformer, sentence_transformer_variants, rgcn_k0, rgcn_k1, rgcn_k2, rgcn_k3]
+  recall_ks: [5, 10]

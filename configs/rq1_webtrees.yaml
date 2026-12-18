@@ -17,16 +17,18 @@ benchmark:
   min_fields: 4
   min_family: 4
   clone_depth: 1            # immediate family, as specified
+  variant_candidates: true  # variant-aware candidate list (library index + FONEM), shared by all methods
   tiers: [t0_clean, t1_name, t2_dates, t3_parent_names, t4_neighbourhood, t5_one_line]
 
 train:
-  ks: [0, 1, 2]
+  ks: [0, 1, 2, 3]
   epochs: 10
   batch_size: 256
   anchors_per_epoch: 20000
   device: auto
 
 features:
+  name_channels: [orig, variant, phonetic]   # original spelling, variant groups, FONEM
   year_center: 1875         # real median year is about 1895 (synthetic default: 1750)
 
 text_embedding:
@@ -34,5 +36,6 @@ text_embedding:
   st_device: auto
 
 rq1:
-  methods: [criteria_own, criteria_family, tfidf, sentence_transformer, rgcn_k0, rgcn_k1, rgcn_k2]
+  methods: [criteria_own, criteria_family, criteria_family_variants, tfidf, tfidf_variants, tfidf_family,
+            tfidf_family_variants, sentence_transformer, sentence_transformer_variants, rgcn_k0, rgcn_k1, rgcn_k2, rgcn_k3]
   recall_ks: [5, 10]

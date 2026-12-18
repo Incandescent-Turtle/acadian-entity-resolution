@@ -11,6 +11,8 @@ never used as training anchors.
 
 from __future__ import annotations
 
+import dataclasses
+
 import json
 import random
 from dataclasses import dataclass
@@ -104,15 +106,31 @@ def embed(enc: TrainedEncoder, graph: FamilyGraph, keys: list[Cle], cfg: Config,
     return np.concatenate(out) if out else np.zeros((0, cfg.model.out_dim), dtype=np.float32)
 
 
-def save_encoder(enc: TrainedEncoder, path: Path, in_dim: int) -> None:
+def feature_signature(cfg: Config) -> dict:
+    """What the node features depend on: the features config. Stored in every checkpoint so a
+    checkpoint is never used with features it was not trained on."""
+    return dataclasses.asdict(cfg.features)
+
+
+def save_encoder(enc: TrainedEncoder, path: Path, in_dim: int, cfg: Config) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     torch.save({"state_dict": enc.model.state_dict(), "k": enc.k, "in_dim": in_dim,
-                "history": enc.history}, path)
+                "features": feature_signature(cfg), "history": enc.history}, path)
     path.with_suffix(".json").write_text(json.dumps({"k": enc.k, "history": enc.history}, indent=2))
+
+
+def checkpoint_matches(path: Path, in_dim: int, cfg: Config) -> bool:
+    """True when the checkpoint was trained on features of this size and this features config
+    (checkpoints from before the signature was stored never match)."""
+    blob = torch.load(path, map_location="cpu", weights_only=True)
+    return blob.get("in_dim") == in_dim and blob.get("features") == feature_signature(cfg)
 
 
 def load_encoder(path: Path, cfg: Config) -> TrainedEncoder:
     blob = torch.load(path, map_location="cpu", weights_only=True)
+    if blob.get("features") != feature_signature(cfg):
+        raise SystemExit(f"{path}: trained with other node features than this config "
+                         f"(saved {blob.get('features')}, config {feature_signature(cfg)}); retrain it")
     model = RGCNEncoder(blob["in_dim"], len(RELATIONS), blob["k"], cfg.model)
     model.load_state_dict(blob["state_dict"])
     return TrainedEncoder(model, blob["k"], list(blob["history"]))

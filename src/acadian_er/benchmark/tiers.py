@@ -73,7 +73,7 @@ def t1_name(family: Family, anchor: Cle, rng: random.Random, cfg: BenchmarkConfi
     """Name as another tree records it.
 
     A dit is usually the name the person went by, and other trees often record only that
-    name ("Tim Comeau" for "Timothée COMEAU dit Tim"); see docs/REAL_DATA_PLAN.md, Step 1.2.
+    name ("Tim Comeau" for "Timothée COMEAU dit Tim"); see docs/RQ1.md (tier table).
     """
     p = family[anchor]
     surname = p.nom_famille or (p.nom_complet.split()[-1] if p.nom_complet else "")
