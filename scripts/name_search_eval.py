@@ -132,7 +132,7 @@ def tier1_pairs(population: list[Personne], cfg, n: int, seed: int) -> tuple[lis
     for p in sample:
         clone = copy.deepcopy(p)
         what = t1_name({cle(clone): clone}, cle(clone), rng, cfg.benchmark)
-        if what.startswith("no name perturbation"):
+        if what is None:
             kinds["not perturbed (excluded)"] += 1
             continue
         kinds[what.split(" ")[0] + " " + what.split(" ")[1]] += 1
