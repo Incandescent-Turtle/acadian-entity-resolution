@@ -64,7 +64,13 @@ uv run python scripts/audit_real_data.py --config configs/rq1_webtrees.yaml   # 
      (Jellyfish-8B is a candidate). Rough cost: ~400 calls per model, under 1M input tokens.
 4. **Sources and notes** (343k citations, 117k notes). Proposed: leave them out of RQ1 and
    RQ2 for now and mention them as future work. Shared source titles could later be
-   a signal, or RQ2 context. **decision**
+   a signal, or RQ2 context. **Decided (2026-12-17): left out of RQ1 and of the main RQ2
+   comparison; future work.** RQ1 never used them (the `Personne` model has no source or note
+   fields). In RQ2 they would change a second variable next to k (0 vs 2), notes are free text
+   that the faithfulness check cannot verify (it checks cited fact ids), 63% of notes are import
+   logs, and they would lengthen k=2 prompts beyond what the local model handles. Optional, if
+   time allows: one extra RQ2 condition "k=2 + sources", each citation as a short fact
+   (`[S3] cites "<title>", p. 112, baptism`), same pairs, hosted model only.
 
 ## Step 2 — library fixes (`genealogie-acadienne`, then push and bump the pin)
 1. `donnees.noms.ARBRES_IGNORES`: HANKINSON added (library `3a3fb31`).
