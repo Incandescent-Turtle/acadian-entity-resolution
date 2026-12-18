@@ -21,3 +21,4 @@ consequences. Status is *accepted* unless marked otherwise.
 | [0014](0014-criteria-family-variants.md) | `criteria_family_variants`: the old method with graded name comparison for relatives and the pool |
 | [0015](0015-graded-name-comparison.md) | Graded name comparison (`NiveauNom`) everywhere except the old method |
 | [0016](0016-no-blocking-and-name-removed.md) | No-blocking retrieval for the embedding methods (exact, whole population) and the name-removed tier |
+| [0017](0017-combined-damage-tiers-and-checkpoint-reuse.md) | Combined-damage tiers m1-m3 (anchor and relatives together) and re-evaluation on existing checkpoints |

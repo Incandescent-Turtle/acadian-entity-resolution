@@ -146,3 +146,22 @@ def test_perturbable_anchors_only(population, tiny_cfg, monkeypatch):
     clones_t1 = [p for p in bench.people if p.tree_id in t1_trees]
     assert len(clones_t1) == len({(p.tree_id, p.person_id) for p in clones_t1})   # no skipped clones kept
     assert all(q.perturbation for q in bench.queries)
+
+
+def test_mixed_tiers_damage_anchor_and_relatives(setup):
+    index, anchors, bc = setup
+    changed_relative = False
+    for anchor in anchors:
+        sizes, names = {}, {}
+        for name in ("m1_mild", "m3_severe"):
+            family, key = _clone(index, anchor)
+            original = {k: p.nom_complet for k, p in family.items()}
+            what = TIERS[name](family, key, random.Random(2), bc)
+            sizes[name] = len(family)
+            names[name] = what
+            assert what is None or isinstance(what, str)
+            if what and any(original[k] != family[k].nom_complet for k in family if k != key):
+                changed_relative = True
+        assert sizes["m3_severe"] <= sizes["m1_mild"]      # severe drops at least as many relatives
+        assert index[anchor].tree_id != 900                # original untouched
+    assert changed_relative                                # relatives' names really are damaged
