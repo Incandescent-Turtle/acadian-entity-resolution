@@ -61,6 +61,7 @@ hard matches and pairs where the family is likely to disagree.
   before being added. Going back shows the saved answer. It resumes at the first unlabelled pair.
 - Effort: 1–2 minutes a pair, 3–5 hours for 190. Optionally a second labeller (for example someone
   at the Centre acadien) on about 40 pairs, for Cohen's kappa.
+- The identifiers and labels, without names or notes, are committed in [`pairs/`](../pairs/README.md).
 - Format, one JSON object per line (`data/rq2/labelled_pairs.jsonl`, never committed):
   ```json
   {"pair_id": "p0001", "tree_a": 12, "id_a": "I345", "tree_b": 40, "id_b": "I77",
