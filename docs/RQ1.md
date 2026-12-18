@@ -39,6 +39,7 @@ cannot change (for example a t1 anchor with a single given name and no dit) unti
 | t3_parent_names | the anchor's parents' names blanked | neighbourhood present but unnamed |
 | t4_neighbourhood | most relatives dropped (25% kept) | little graph to use |
 | t5_one_line | only the paternal or only the maternal line kept | asymmetric neighbourhood |
+| t6_name_removed | the clone's own name blanked (given names, surname, other names; also in its relatives' view of it); dates, places, sex and family kept | what the family alone recovers; only without blocking (below) |
 
 The perturbation tiers generate noise and stay exact on purpose (they do not use the graded name
 comparison). Only about 40% of people have two given names, so "dropped first given name" cannot
@@ -58,6 +59,37 @@ excluded. `candidate_recall` reports blocking misses: a target missing from the 
 for every method. Before the redesign (exact variant keys) the list had median 17 candidates,
 90th percentile 275, maximum 2,033; 19% of people had no candidate at all, and the Milestone 2
 list contained the answer 99.5% of the time.
+
+**No blocking (embedding methods only; ADR 0016).** Name blocking caps every method: a duplicate
+whose name is badly damaged, or a record with no usable name, never reaches a list. A second setting
+therefore ranks each query against the whole population (the real trees, clone trees excluded, the
+query never competing with itself) for the embedding methods only (`tfidf*`, `sentence_transformer*`,
+`rgcn_k*`); the criteria methods compare rule by rule and need a list. The search is exact (chunked
+matrix products, no approximate index), so the rank of the target is exact. It is configured under
+`rq1.unblocked` (`enabled`, `methods`, `chunk_size`, `only_tiers`) and written apart from the main
+table to `results/<name>/rq1_unblocked/`: per-method and per-tier Recall@K and MRR in both settings
+on the same queries, the number of targets blocking misses (`n_blocking_missed`) and how many of
+them the unblocked search puts in the top K (`found_when_blocking_missed@K`), with bootstrap intervals
+and paired MRR differences (k1, k2, k3 against k0; the family variants of TF-IDF against the plain
+ones). Tier `t6_name_removed` is scored only here: under blocking it has no candidates, so every
+method scores zero by construction; without blocking, k=0 against k=1..3 measures what the family
+alone recovers. The text methods are refit on the whole population in this setting, so their blocked
+columns can differ slightly from the main table.
+
+**Embedding cache.** `evaluate`, `rq1-unblocked` and `rq1-nameless` all embed real people with each
+R-GCN. A real person's embedding depends only on their own tree (edges never cross trees), the
+features and the weights, so it is the same with or without the benchmark's clone trees in the
+graph (tested). Real people's embeddings are therefore cached in `rq1/embeddings/rgcn_k{k}.npz` and
+shared by the three stages; clones are always embedded fresh. The cache is signed with the encoder
+weights, the features config, a hash of the real people and the library commit; any change
+recomputes it, and a library with uncommitted changes is never cached.
+
+**Real records with a missing name (no ground truth).** `acadian-er rq1-nameless` takes the real
+people with no surname or no given names (placeholders are already cleaned by the loader; the
+snapshot has none with neither) that have at least `rq1.unblocked.nameless_min_relatives` relatives,
+searches each against the whole population with every embedding method, and writes the top
+`nameless_top_k` suggestions per method to `rq1_unblocked/nameless_candidates.csv` (real names, so
+gitignored). It is a list to review by hand, not a result; there is nothing to score.
 
 **Ties.** Scores often tie (integer criteria counts, name codes). Ties are broken by a CRC32 hash
 of (seed, query, candidate), never by list order.
@@ -114,7 +146,7 @@ criteria_family−criteria_own, criteria_own−k0, criteria_family−k2, criteri
 Every command is `acadian-er <stage> --config <yaml>`. A run is defined by its YAML file and
 `seed`. Outputs go to `results/<name>/` with `config.yaml` (resolved config) and `manifest.json`
 (git commit, library commit and state, seed, timestamp); `data/` and `results/` are gitignored.
-Stages: `snapshot synth benchmark train evaluate report rq1 rq2-candidates rq2-retag rq2 rq2-synthetic`.
+Stages: `snapshot synth benchmark train evaluate report rq1 rq1-unblocked rq2-candidates rq2-retag rq2 rq2-synthetic`.
 Get the real data first (README, "Getting the real data").
 
 | Config | Use |
@@ -133,6 +165,7 @@ acadian-er rq1       --config configs/rq1_webtrees.yaml   # benchmark + train + 
 acadian-er benchmark --config configs/dev_synthetic.yaml  # anchors, clones, tiers, candidates
 acadian-er train     --config configs/dev_synthetic.yaml  # one R-GCN per k in train.ks
 acadian-er evaluate  --config configs/dev_synthetic.yaml  # every method in rq1.methods
+acadian-er rq1-unblocked --config configs/rq1_webtrees.yaml  # no blocking: whole-population search (needs the benchmark and checkpoints)
 acadian-er report    --config configs/rq1_webtrees.yaml   # rebuild summary, CIs, report.md from per_query.csv
 uv run python scripts/rq1_failures.py --config configs/rq1_webtrees.yaml [--top 25]
 ```

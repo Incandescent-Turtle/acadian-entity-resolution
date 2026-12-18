@@ -2,7 +2,46 @@
 
 The single home for status: what is done, what is running, what comes next, and what is open.
 Designs live in [RQ1.md](RQ1.md) and [RQ2.md](RQ2.md), data facts in
-[DATASET_NOTES.md](DATASET_NOTES.md), choices in [decisions/](decisions/). Last updated 2026-12-18.
+[DATASET_NOTES.md](DATASET_NOTES.md), choices in [decisions/](decisions/). Last updated 2026-12-18 (second session).
+
+## Start here (next session)
+
+Everything up to this point is committed and pushed (library `package-module`, project `main`); the
+project pins the library by commit again. RQ1 has NOT been rerun yet; the no-blocking mode is now
+built, so one rerun covers everything.
+
+**Built (2026-12-18, third session; tested on synthetic data, not run on the real data):** the
+no-blocking mode and the name-removed tier `t6_name_removed` (ADR 0016; design in
+[RQ1.md](RQ1.md), "No blocking"). `acadian-er rq1-unblocked --config ...` runs it on an existing
+benchmark and checkpoints; the three real configs now include the tier and
+`rq1.unblocked.enabled: true`, so a plain `rq1` run writes `results/<name>/rq1_unblocked/` next to the
+main table (which leaves the name-removed tier out). `acadian-er rq1-nameless` also suggests matches for real
+records missing a surname or given names (RQ1.md); it needs the checkpoints. Still open: timing of the R-GCN
+embedding of all ~140k people at k=3 (done once per k, then cached and shared by the stages) (measure on the first real run, then record it in RQ1.md).
+
+**RQ1 rerun, step by step** (the three configs differ only in clone depth; each retrains every R-GCN,
+then runs the main table and, because `unblocked.enabled` is set, the whole-population search; real
+people's embeddings are cached per k under `rq1/embeddings/`). Old results are archived in
+`results/backups/rq1_results_before_redesign_2026-12-18.tar.gz`; `results/rq1_webtrees_depth3` holds
+an unusable partial run and can be deleted first. Run from this repo, one config at a time, under `nohup`:
+```bash
+uv run python scripts/check_setup.py          # GPU / data check; stop if it reports a problem
+uv run pytest -q                              # must pass
+mkdir -p results/logs
+nohup uv run acadian-er rq1 --config configs/rq1_webtrees.yaml        > results/logs/rq1_webtrees.log 2>&1 &
+# when it has finished (look for "report written" twice in the log), then the same for
+# configs/rq1_webtrees_depth2.yaml and configs/rq1_webtrees_depth3.yaml (k=3 is the slow part)
+nohup uv run acadian-er rq1-nameless --config configs/rq1_webtrees.yaml > results/logs/rq1_nameless.log 2>&1 &
+```
+Each run writes `results/<name>/rq1/` (main table) and `results/<name>/rq1_unblocked/` (no blocking);
+`rq1-nameless` needs the checkpoints and is run once. Do not edit code or tables; report errors.
+
+**Decisions waiting for the user**
+- Two example names taken from real records were replaced by invented ones in tests and docs,
+  but the library commit `71818e5` (pushed) still contains them in tests and a docstring. Removing
+  them from history needs a force push: the user's call.
+- Whether RQ1 should also run `exact_name` and the four phonetic encoders (dropped on purpose; their
+  comparison lives in the name-search study, `results/name_search/table.md`, good appendix material).
 
 ## Done
 
@@ -51,11 +90,7 @@ same-tree homonym check in the library.
 
 ## Next steps, in order
 
-1. Review and commit the uncommitted work in both repos (the user reviews; the user is the only
-   author; never push without permission). `pyproject.toml` / `uv.lock` currently point at the
-   local library as an editable install: before the project commit, commit and push the library,
-   bump the pin and restore the git dependency. `results/*_before_*` directories hold earlier
-   results for comparison; keep them for now.
+1. ~~Build the no-blocking mode and the name-removed tier~~ (done, see "Start here").
 2. Finish labelling. Review the `variant: x = y` notes and add accepted variants to the library
    table (user-approved).
 3. RQ1 rerun, then replace the tables in RQ1.md and REPORT_NOTES.md. Depth-3 clones with k=3 are the
@@ -65,7 +100,8 @@ same-tree homonym check in the library.
    k=2: larger `num_ctx` for Llama, skip or truncate for Jellyfish and report it). Build the small
    export/import step for the Kaggle notebook plan; fix the Jellyfish GGUF (RQ2.md, "Conditions and
    models"). Remind the user of the hosted privacy checklist before the first hosted call.
-5. **Per-pair retrieval profile** (after the RQ1 rerun): for each labelled pair, which family-blind and
+5. **Per-pair retrieval profile** (`acadian-er rq2-profile`, built and tested; run after the RQ1
+   rerun; a stage that writes the cross-table per model is still to wire): for each labelled pair, which family-blind and
    family-aware matchers retrieve it and at what rank, plus the smallest k at which each model's
    verdict is correct; the report states this explicitly and notes that the RQ2 results describe a
    purposive sample, not LLM verification in general (RQ2.md, "Analysis plan").
@@ -95,6 +131,8 @@ same-tree homonym check in the library.
 - **Depth-3 run:** `results/rq1_webtrees_depth3` holds partial outputs from a run that was stopped;
   they are not usable.
 - **Name-search sets** are noisy; see the caveat in RQ1.md.
+- **Jellyfish GGUF:** the RichardErkhov community GGUF produced unusable output; the
+  `mradermacher/Jellyfish-8B-GGUF` file is untested (check its metadata first; RQ2.md).
 
 ## Resolved
 
@@ -104,8 +142,11 @@ same-tree homonym check in the library.
   different features. Reproduced by removing "elise". The k=3 model saw the new features, so the k=3
   versus k=2 comparison was not like for like either. Fix: run manifests now record the library
   commit and dirty state, and the rerun retrains everything.
-- **Jellyfish tokenizer problem:** the first community GGUF was unusable; use the
-  `mradermacher/Jellyfish-8B-GGUF` file (RQ2.md).
+- **Review of the redesign before the rerun (2026-12-18):** R-GCN checkpoints now store their
+  feature settings (`--only-missing` retrains a mismatched one; loading refuses it); the library
+  caches name analysis (`criteria_family_variants` about 7x faster); the manifest reads the pinned
+  library commit from the install metadata; the library proposes same-tree candidates by default
+  (`exclure_meme_arbre=True` to opt out; RQ1 is unaffected, every query being a clone in its own tree).
 - **RQ2 k values** are now k=0/1/2 local and k=0..3 hosted (ADR 0013 notes the change).
 
 ## Working notes

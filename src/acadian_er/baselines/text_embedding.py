@@ -22,7 +22,7 @@ from genealogie_acadienne.commun.variantes import CANONIQUES_PRENOM, cle_nom_fam
 from genealogie_acadienne.commun.voisinage import Cle
 
 from ..config import TextEmbeddingConfig, resolve_device
-from .base import cosine_scores
+from .base import cosine_scores, dense_prepare, dense_scores
 
 FACT_LABELS = {"BIRT": "born", "BAPM": "baptised", "DEAT": "died", "BURI": "buried"}
 
@@ -146,12 +146,25 @@ class EmbeddingRanker:
         self.name = name or encoder.name
         keys = sorted(set(keys))
         matrix = encoder.encode([text_fn(people[k]) for k in keys])
+        self._pos = {k: i for i, k in enumerate(keys)}
         if hasattr(matrix, "toarray"):           # sparse TF-IDF: keep rows sparse
+            self._matrix = matrix.tocsr()
             self._sparse = {k: matrix[i] for i, k in enumerate(keys)}
             self.embeddings = None
         else:
             self._sparse = None
             self.embeddings = {k: matrix[i] for i, k in enumerate(keys)}
+
+    def prepare(self, targets: list[Cle]):
+        if self._sparse is not None:
+            return self._matrix[[self._pos[t] for t in targets]].T.tocsr()
+        return dense_prepare(self.embeddings, targets)
+
+    def score_all(self, queries: list[Cle], prepared) -> np.ndarray:
+        """Cosine of every query against every prepared target: (len(queries), len(targets))."""
+        if self._sparse is not None:
+            return (self._matrix[[self._pos[q] for q in queries]] @ prepared).toarray()
+        return dense_scores(self.embeddings, queries, prepared)
 
     def score(self, query: Cle, candidates: list[Cle]) -> np.ndarray:
         if not candidates:
@@ -195,4 +208,35 @@ class VariantEmbeddingRanker:
         for i, c in enumerate(candidates):
             sim = self._block(c) @ q.T
             out[i] = (sim.toarray() if self._sparse else sim).max()
+        return out
+
+    def prepare(self, targets: list[Cle]):
+        """Profile rows of the targets stacked in order, and where each target's block starts."""
+        rows = [r for t in targets for r in self._rows[t]]
+        starts = np.cumsum([0] + [len(self._rows[t]) for t in targets[:-1]])
+        m = self._matrix[rows]
+        if self._sparse:
+            m = m.T.tocsr()
+        else:
+            import torch
+
+            from ..config import resolve_device
+            m = torch.from_numpy(np.asarray(m, dtype=np.float32)).to(resolve_device("auto"))
+        return m, starts
+
+    def score_all(self, queries: list[Cle], prepared) -> np.ndarray:
+        """Best profile-pair cosine of every query against every prepared target."""
+        m, starts = prepared
+        out = np.empty((len(queries), len(starts)), dtype=np.float32)
+        for i, q in enumerate(queries):
+            block = self._block(q)
+            if self._sparse:
+                sim = (block @ m).toarray().max(axis=0)
+            else:
+                import torch
+
+                with torch.no_grad():
+                    sim = (torch.from_numpy(np.asarray(block, dtype=np.float32)).to(m.device)
+                           @ m.T).max(dim=0).values.cpu().numpy()
+            out[i] = np.maximum.reduceat(sim, starts)
         return out

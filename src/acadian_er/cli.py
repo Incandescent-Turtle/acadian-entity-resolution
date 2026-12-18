@@ -7,7 +7,9 @@ Stages
   train           RQ1: train one R-GCN encoder per k in train.ks
   evaluate        RQ1: rank with every method in rq1.methods, write the report
   report          RQ1: rebuild summary, CIs and report.md from an existing per_query.csv
-  rq1             benchmark + train + evaluate
+  rq1-unblocked   RQ1 without name blocking: embedding methods search the whole population
+  rq1-nameless   suggest matches for real records missing a surname or given names (no ground truth)
+  rq1             benchmark + train + evaluate (+ rq1-unblocked when rq1.unblocked.enabled)
   rq2-candidates  RQ2: propose pairs to hand-label
   rq2-retag       RQ2: recompute name_relation tags into new *.retagged.jsonl files (frozen files untouched)
   rq2             RQ2: verify labelled pairs with the configured LLM backend
@@ -22,7 +24,7 @@ import warnings
 
 from .config import load_config
 
-STAGES = ("snapshot", "synth", "benchmark", "train", "evaluate", "report", "rq1",
+STAGES = ("snapshot", "synth", "benchmark", "train", "evaluate", "report", "rq1", "rq1-unblocked", "rq1-nameless",
           "rq2-candidates", "rq2-retag", "rq2", "rq2-profile", "rq2-synthetic")
 
 
@@ -61,6 +63,14 @@ def main(argv: list[str] | None = None) -> None:
             return
         {"benchmark": rq1.stage_benchmark, "train": rq1.stage_train,
          "evaluate": rq1.stage_evaluate, "report": rq1.stage_report, "rq1": rq1.run_rq1}[args.stage](cfg)
+    elif args.stage == "rq1-unblocked":
+        from .experiments.rq1_unblocked import stage_unblocked
+
+        stage_unblocked(cfg)
+    elif args.stage == "rq1-nameless":
+        from .experiments.rq1_unblocked import stage_nameless
+
+        stage_nameless(cfg)
     elif args.stage == "rq2-candidates":
         from .experiments.rq2 import stage_candidates
 

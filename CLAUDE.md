@@ -34,7 +34,7 @@ uv run acadian-er rq2-synthetic --config configs/dev_synthetic.yaml
 uv run acadian-er snapshot --config configs/rq1_webtrees.yaml   # Parquet export -> Personne snapshot (~45 s, 1.5 GB)
 ```
 GPU/Ollama/WSL2 setup (needs `sudo` in a real terminal for Ollama): README, "GPU and local LLM setup".
-Stages: `snapshot synth benchmark train evaluate report rq1 rq2-candidates rq2-retag rq2 rq2-synthetic`
+Stages: `snapshot synth benchmark train evaluate report rq1 rq1-unblocked rq1-nameless rq2-candidates rq2-retag rq2 rq2-synthetic`
 (see "How to run" in `docs/RQ1.md` and `docs/RQ2.md`).
 
 ## Rules

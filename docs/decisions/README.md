@@ -20,3 +20,4 @@ consequences. Status is *accepted* unless marked otherwise.
 | [0013](0013-k3-and-depth3-clones.md) | R-GCN k=3 (RQ1 covers k=0..3) and a depth-3 clone run |
 | [0014](0014-criteria-family-variants.md) | `criteria_family_variants`: the old method with graded name comparison for relatives and the pool |
 | [0015](0015-graded-name-comparison.md) | Graded name comparison (`NiveauNom`) everywhere except the old method |
+| [0016](0016-no-blocking-and-name-removed.md) | No-blocking retrieval for the embedding methods (exact, whole population) and the name-removed tier |

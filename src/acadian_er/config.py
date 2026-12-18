@@ -125,12 +125,39 @@ def is_known_method(name: str) -> bool:
     return name in RQ1_METHODS or (name.startswith("rgcn_k") and name[6:].isdigit())
 
 
+EMBEDDING_METHOD_PREFIXES = ("tfidf", "sentence_transformer", "rgcn_k")
+
+
+def is_embedding_method(name: str) -> bool:
+    return name.startswith(EMBEDDING_METHOD_PREFIXES)
+
+
+@dataclass
+class UnblockedConfig:
+    """The no-blocking setting (ADR 0016): each query is ranked against the whole population."""
+    enabled: bool = False            # run it as part of `rq1`; the `rq1-unblocked` stage always runs
+    methods: list[str] = field(default_factory=list)   # empty = every embedding method of rq1.methods
+    # tiers only meaningful without blocking: left out of the main (blocked) table
+    only_tiers: list[str] = field(default_factory=lambda: ["t6_name_removed"])
+    chunk_size: int = 64             # queries scored per matrix product
+    # `rq1-nameless`: real records missing a surname or given names, no ground truth
+    nameless_top_k: int = 10         # suggested matches kept per query and method
+    nameless_min_relatives: int = 1  # a query needs at least this many relatives in its tree
+
+    def __post_init__(self):
+        bad = [m for m in self.methods if not (is_known_method(m) and is_embedding_method(m))]
+        if bad:
+            raise ValueError(f"rq1.unblocked.methods must be embedding methods "
+                             f"(tfidf*, sentence_transformer*, rgcn_k<k>), got {bad}")
+
+
 @dataclass
 class RQ1Config:
     methods: list[str] = field(default_factory=lambda: [
         "criteria_own", "criteria_family", "tfidf", "tfidf_family", "sentence_transformer", "rgcn_k0", "rgcn_k1", "rgcn_k2", "rgcn_k3"])
     recall_ks: list[int] = field(default_factory=lambda: [5, 10])
     bootstrap_resamples: int = 2000   # query resamples for the 95% CIs (0 = no CIs)
+    unblocked: UnblockedConfig = field(default_factory=UnblockedConfig)
 
     def __post_init__(self):
         bad = [m for m in self.methods if not is_known_method(m)]

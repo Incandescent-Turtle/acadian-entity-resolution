@@ -17,13 +17,14 @@ from genealogie_acadienne.commun.voisinage import Cle, indexer
 from ..baselines import (PHONETIC_ENCODERS, EmbeddingRanker, CriteriaRanker, PhoneticRanker,
                          SentenceTransformerEncoder, TfidfEncoder, VariantEmbeddingRanker,
                          record_text_family)
-from ..baselines.base import cosine_scores
+from ..baselines.base import cosine_scores, dense_prepare, dense_scores
 from ..benchmark import Benchmark, build_benchmark, load_benchmark, save_benchmark
 from ..config import Config, seed_everything
 from ..data import load_population
 from ..evaluation import bootstrap_tables, rank_of_target, summarise, write_ci_report, write_report
 from ..evaluation.report import write_manifest
 from ..graph import FamilyGraph, build_graph
+from ..model.embedding_cache import embed_cached
 from ..model.train import (TrainedEncoder, checkpoint_matches, embed, load_encoder, save_encoder,
                            train_encoder)
 
@@ -70,13 +71,25 @@ def stage_train(cfg: Config, bench: Benchmark | None = None, log=print,
 
 
 class RGCNRanker:
-    def __init__(self, enc: TrainedEncoder, graph: FamilyGraph, keys: list[Cle], cfg: Config):
+    def __init__(self, enc: TrainedEncoder, graph: FamilyGraph, keys: list[Cle], cfg: Config,
+                 people: list | None = None):
         self.name = f"rgcn_k{enc.k}"
         keys = sorted(set(keys))
-        self.embeddings = dict(zip(keys, embed(enc, graph, keys, cfg)))
+        if people is None:
+            vectors = embed(enc, graph, keys, cfg)
+        else:           # real people are shared between stages through the disk cache
+            vectors = embed_cached(enc, graph, keys, cfg, people,
+                                   rq1_dir(cfg) / "embeddings" / f"rgcn_k{enc.k}.npz")
+        self.embeddings = dict(zip(keys, vectors))
 
     def score(self, query: Cle, candidates: list[Cle]) -> np.ndarray:
         return cosine_scores(self.embeddings, query, candidates)
+
+    def prepare(self, targets: list[Cle]):
+        return dense_prepare(self.embeddings, targets)
+
+    def score_all(self, queries: list[Cle], prepared) -> np.ndarray:
+        return dense_scores(self.embeddings, queries, prepared)
 
 
 def make_ranker(method: str, cfg: Config, people: list, needed: list[Cle],
@@ -105,7 +118,7 @@ def make_ranker(method: str, cfg: Config, people: list, needed: list[Cle],
     if method.startswith("rgcn_k"):
         k = int(method.removeprefix("rgcn_k"))
         enc = (encoders or {}).get(k) or load_encoder(rq1_dir(cfg) / "checkpoints" / f"rgcn_k{k}.pt", cfg)
-        return RGCNRanker(enc, graph or build_graph(people, cfg.features), needed, cfg)
+        return RGCNRanker(enc, graph or build_graph(people, cfg.features), needed, cfg, people)
     raise ValueError(f"unknown RQ1 method {method!r}")
 
 
@@ -124,8 +137,10 @@ def stage_evaluate(cfg: Config, bench: Benchmark | None = None,
     seed_everything(cfg.seed)
     bench = bench or load_benchmark(cfg.benchmark.out_dir)
     rows = []
+    # tiers that only make sense without blocking (name removed) stay out of the main table
+    queries = [q for q in bench.queries if q.tier not in cfg.rq1.unblocked.only_tiers]
     for ranker in _make_rankers(cfg, bench, encoders, log):
-        for q in bench.queries:
+        for q in queries:
             scores = ranker.score(q.query, q.candidates)
             rows.append({"method": ranker.name, "tier": q.tier,
                          "query_tree": q.query[0], "query_id": q.query[1],
@@ -137,7 +152,7 @@ def stage_evaluate(cfg: Config, bench: Benchmark | None = None,
     per_query["rank"] = per_query["rank"].astype("Float64")
     summary = summarise(per_query, cfg.rq1.recall_ks)
     out = rq1_dir(cfg)
-    write_manifest(cfg, out, stage="rq1", n_queries=len(bench.queries))
+    write_manifest(cfg, out, stage="rq1", n_queries=len(queries))
     ci = (bootstrap_tables(per_query, cfg.rq1.recall_ks, cfg.rq1.bootstrap_resamples, cfg.seed)
           if cfg.rq1.bootstrap_resamples > 0 else None)
     path = write_report(summary, per_query, out, f"RQ1 retrieval — {cfg.name}", ci)
@@ -159,4 +174,9 @@ def run_rq1(cfg: Config, log=print) -> pd.DataFrame:
     """All RQ1 stages in one go (used by `acadian-er rq1-all` and the smoke test)."""
     bench = stage_benchmark(cfg, log=log)
     encoders = stage_train(cfg, bench, log=log) if any(m.startswith("rgcn") for m in cfg.rq1.methods) else {}
-    return stage_evaluate(cfg, bench, encoders, log=log)
+    summary = stage_evaluate(cfg, bench, encoders, log=log)
+    if cfg.rq1.unblocked.enabled:
+        from .rq1_unblocked import stage_unblocked
+
+        stage_unblocked(cfg, bench, encoders, log=log)
+    return summary

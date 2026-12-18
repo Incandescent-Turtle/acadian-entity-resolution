@@ -18,7 +18,7 @@ benchmark:
   min_family: 4
   clone_depth: 1            # immediate family, as specified
   variant_candidates: true  # variant-aware candidate list (library index + FONEM), shared by all methods
-  tiers: [t0_clean, t1_name, t2_dates, t3_parent_names, t4_neighbourhood, t5_one_line]
+  tiers: [t0_clean, t1_name, t2_dates, t3_parent_names, t4_neighbourhood, t5_one_line, t6_name_removed]
 
 train:
   ks: [0, 1, 2, 3]
@@ -39,3 +39,5 @@ rq1:
   methods: [criteria_own, criteria_family, criteria_family_variants, tfidf, tfidf_variants, tfidf_family,
             tfidf_family_variants, sentence_transformer, sentence_transformer_variants, rgcn_k0, rgcn_k1, rgcn_k2, rgcn_k3]
   recall_ks: [5, 10]
+  unblocked:
+    enabled: true             # also search the whole population (ADR 0016); results in rq1_unblocked/

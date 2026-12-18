@@ -16,6 +16,9 @@ the anchor's name / birth year (`Proche`, `Mariage`) are kept consistent.
   t3_parent_names   anchor's parents' names blanked
   t4_neighbourhood  most relatives dropped (keep_fraction kept)
   t5_one_line       only the paternal OR only the maternal line kept
+  t6_name_removed   the anchor's own name blanked (given names, surname, other names); dates,
+                    places and family kept. Under name blocking no method can find it; it is
+                    meant for the no-blocking setting (`rq1.unblocked`, ADR 0016)
 """
 
 from __future__ import annotations
@@ -146,6 +149,15 @@ def t3_parent_names(family: Family, anchor: Cle, rng: random.Random, cfg: Benchm
     return f"{len(parents)} parent name(s) removed"
 
 
+def t6_name_removed(family: Family, anchor: Cle, rng: random.Random, cfg: BenchmarkConfig) -> str | None:
+    p = family[anchor]
+    if not p.nom_complet and not p.prenoms and not p.nom_famille:
+        return None
+    _rename(family, anchor, "", "", "")
+    p.noms_alternatifs, p.prenoms_ascendants, p.suffixe = [], (), ""
+    return "own name removed"
+
+
 def t4_neighbourhood(family: Family, anchor: Cle, rng: random.Random, cfg: BenchmarkConfig) -> str | None:
     others = sorted(k for k in family if k != anchor)
     n_keep = int(len(others) * cfg.keep_fraction)
@@ -185,4 +197,5 @@ TIERS: dict[str, Callable[[Family, Cle, random.Random, BenchmarkConfig], str | N
     "t3_parent_names": t3_parent_names,
     "t4_neighbourhood": t4_neighbourhood,
     "t5_one_line": t5_one_line,
+    "t6_name_removed": t6_name_removed,
 }
