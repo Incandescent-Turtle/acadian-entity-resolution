@@ -39,13 +39,47 @@ def markdown_table(df: pd.DataFrame, floatfmt: str = ".3f") -> str:
     return "\n".join(lines)
 
 
-def write_report(summary: pd.DataFrame, per_query: pd.DataFrame, out_dir: Path, title: str) -> Path:
+def write_report(summary: pd.DataFrame, per_query: pd.DataFrame, out_dir: Path, title: str,
+                 ci: tuple[pd.DataFrame, pd.DataFrame] | None = None) -> Path:
     out_dir.mkdir(parents=True, exist_ok=True)
     summary.to_csv(out_dir / "summary.csv", index=False)
     per_query.to_csv(out_dir / "per_query.csv", index=False)
     parts = [f"# {title}", ""]
     for tier, g in summary.groupby("tier", sort=False):
         parts += [f"## {tier}", "", markdown_table(g.drop(columns=["tier"])), ""]
+    if ci is not None:
+        parts += _ci_markdown(*ci)
     path = out_dir / "report.md"
     path.write_text("\n".join(parts), encoding="utf-8")
+    if ci is not None:
+        ci[0].to_csv(out_dir / "ci.csv", index=False)
+        ci[1].to_csv(out_dir / "paired.csv", index=False)
     return path
+
+
+def _ci_markdown(ci: pd.DataFrame, paired: pd.DataFrame) -> list[str]:
+    """Report sections: MRR with 95% CI per method and tier, then the paired differences."""
+    parts = ["# 95% bootstrap intervals (resampling queries)", "", "## MRR", ""]
+    m = ci[ci["metric"] == "mrr"]
+    wide = m.assign(v=[f"{e:.3f} [{lo:.3f}, {hi:.3f}]" for e, lo, hi in
+                       zip(m["estimate"], m["lo"], m["hi"])]).pivot(
+        index="method", columns="tier", values="v")
+    wide = wide.loc[list(m["method"].drop_duplicates()), list(m["tier"].drop_duplicates())]
+    parts += [markdown_table(wide.reset_index()), ""]
+    if len(paired):
+        parts += ["## Paired MRR differences (a - b, same resampled queries)", ""]
+        p = paired.assign(**{"mrr_diff [95% CI]": [f"{e:+.3f} [{lo:+.3f}, {hi:+.3f}]" for e, lo, hi in
+                                                    zip(paired["mrr_diff"], paired["lo"], paired["hi"])],
+                             "excludes 0": paired["excludes_zero"].map({True: "yes", False: "no"})})
+        parts += [markdown_table(p[["a", "b", "tier", "mrr_diff [95% CI]", "excludes 0"]]), ""]
+    return parts
+
+
+def write_ci_report(per_query: pd.DataFrame, out_dir: Path, title: str, ks: list[int],
+                    n_resamples: int, seed: int) -> Path:
+    """Recompute summary, CIs and report from a per_query table (no retraining)."""
+    from .bootstrap import bootstrap_tables
+    from .metrics import summarise
+
+    ci = bootstrap_tables(per_query, ks, n_resamples, seed) if n_resamples > 0 else None
+    return write_report(summarise(per_query, ks), per_query, out_dir, title, ci)

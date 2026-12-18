@@ -6,6 +6,7 @@ Stages
   benchmark       RQ1: clone anchors, apply tiers, write labelled queries
   train           RQ1: train one R-GCN encoder per k in train.ks
   evaluate        RQ1: rank with every method in rq1.methods, write the report
+  report          RQ1: rebuild summary, CIs and report.md from an existing per_query.csv
   rq1             benchmark + train + evaluate
   rq2-candidates  RQ2: propose pairs to hand-label
   rq2             RQ2: verify labelled pairs with the configured LLM backend
@@ -19,7 +20,7 @@ import warnings
 
 from .config import load_config
 
-STAGES = ("snapshot", "synth", "benchmark", "train", "evaluate", "rq1",
+STAGES = ("snapshot", "synth", "benchmark", "train", "evaluate", "report", "rq1",
           "rq2-candidates", "rq2", "rq2-synthetic")
 
 
@@ -48,11 +49,11 @@ def main(argv: list[str] | None = None) -> None:
         out = ecrire_instantane(pop.personnes, args.out or cfg.data.snapshot_dir,
                                 source=f"synthétique graine={cfg.seed}", graine=cfg.seed)
         print(f"{len(pop.personnes)} synthetic people written to {out}")
-    elif args.stage in ("benchmark", "train", "evaluate", "rq1"):
+    elif args.stage in ("benchmark", "train", "evaluate", "report", "rq1"):
         from .experiments import rq1
 
         {"benchmark": rq1.stage_benchmark, "train": rq1.stage_train,
-         "evaluate": rq1.stage_evaluate, "rq1": rq1.run_rq1}[args.stage](cfg)
+         "evaluate": rq1.stage_evaluate, "report": rq1.stage_report, "rq1": rq1.run_rq1}[args.stage](cfg)
     elif args.stage == "rq2-candidates":
         from .experiments.rq2 import stage_candidates
 

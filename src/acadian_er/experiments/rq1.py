@@ -20,7 +20,7 @@ from ..baselines.base import cosine_scores
 from ..benchmark import Benchmark, build_benchmark, load_benchmark, save_benchmark
 from ..config import Config, seed_everything
 from ..data import load_population
-from ..evaluation import rank_of_target, summarise, write_report
+from ..evaluation import bootstrap_tables, rank_of_target, summarise, write_ci_report, write_report
 from ..evaluation.report import write_manifest
 from ..graph import FamilyGraph, build_graph
 from ..model.train import TrainedEncoder, embed, load_encoder, save_encoder, train_encoder
@@ -118,9 +118,21 @@ def stage_evaluate(cfg: Config, bench: Benchmark | None = None,
     summary = summarise(per_query, cfg.rq1.recall_ks)
     out = rq1_dir(cfg)
     write_manifest(cfg, out, stage="rq1", n_queries=len(bench.queries))
-    path = write_report(summary, per_query, out, f"RQ1 retrieval — {cfg.name}")
+    ci = (bootstrap_tables(per_query, cfg.rq1.recall_ks, cfg.rq1.bootstrap_resamples, cfg.seed)
+          if cfg.rq1.bootstrap_resamples > 0 else None)
+    path = write_report(summary, per_query, out, f"RQ1 retrieval — {cfg.name}", ci)
     log(f"report written to {path}")
     return summary
+
+
+def stage_report(cfg: Config, log=print) -> pd.DataFrame:
+    """Rebuild summary.csv, ci.csv, paired.csv and report.md from an existing per_query.csv."""
+    out = rq1_dir(cfg)
+    per_query = pd.read_csv(out / "per_query.csv")
+    path = write_ci_report(per_query, out, f"RQ1 retrieval — {cfg.name}", cfg.rq1.recall_ks,
+                           cfg.rq1.bootstrap_resamples, cfg.seed)
+    log(f"report written to {path}")
+    return pd.read_csv(out / "summary.csv")
 
 
 def run_rq1(cfg: Config, log=print) -> pd.DataFrame:

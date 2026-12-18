@@ -104,6 +104,7 @@ class RQ1Config:
     methods: list[str] = field(default_factory=lambda: [
         "exact_name", "tfidf", "sentence_transformer", "rgcn_k0", "rgcn_k1", "rgcn_k2"])
     recall_ks: list[int] = field(default_factory=lambda: [5, 10])
+    bootstrap_resamples: int = 2000   # query resamples for the 95% CIs (0 = no CIs)
 
 
 @dataclass
