@@ -57,7 +57,7 @@ dev = [
 requires-dist = [
     { name = "abydos", specifier = ">=0.5.0" },
     { name = "cuda-toolkit", extras = ["cublas", "cudart", "cufft", "cupti", "curand", "cusolver", "cusparse", "nvrtc", "nvtx"], marker = "sys_platform == 'linux'", specifier = "==12.6.3" },
-    { name = "genealogie-acadienne", git = "https://github.com/Incandescent-Turtle/genealogie-acadienne.git?rev=69e63765fdfce90197966e87fb8f078309bb7c52" },
+    { name = "genealogie-acadienne", git = "https://github.com/Incandescent-Turtle/genealogie-acadienne.git?rev=89463998c8c65c72d849fb1a78b3110d0f2bea2a" },
     { name = "httpx", specifier = ">=0.27" },
     { name = "numpy", specifier = ">=2.1" },
     { name = "nvidia-cudnn-cu12", marker = "sys_platform == 'linux'", specifier = "==9.10.2.21" },
@@ -587,7 +587,7 @@ wheels = [
 [[package]]
 name = "genealogie-acadienne"
 version = "0.1.0"
-source = { git = "https://github.com/Incandescent-Turtle/genealogie-acadienne.git?rev=69e63765fdfce90197966e87fb8f078309bb7c52#69e63765fdfce90197966e87fb8f078309bb7c52" }
+source = { git = "https://github.com/Incandescent-Turtle/genealogie-acadienne.git?rev=89463998c8c65c72d849fb1a78b3110d0f2bea2a#89463998c8c65c72d849fb1a78b3110d0f2bea2a" }
 dependencies = [
     { name = "pandas" },
     { name = "pyarrow" },
