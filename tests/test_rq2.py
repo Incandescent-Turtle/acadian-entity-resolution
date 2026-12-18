@@ -7,7 +7,7 @@ import pytest
 from genealogie_acadienne.commun.voisinage import indexer
 
 from acadian_er.config import BackendConfig
-from acadian_er.rq2 import (FakeBackend, LabelledPair, OllamaBackend, OpenAICompatBackend,
+from acadian_er.rq2 import (ContextOverflowError, FakeBackend, LabelledPair, OllamaBackend, OpenAICompatBackend,
                             build_context, build_prompt, check_faithfulness, parse_response,
                             read_labels, verification_metrics, write_labels)
 
@@ -96,7 +96,7 @@ def test_ollama_num_ctx_sent_and_truncation_detected(monkeypatch):
     be = OllamaBackend(BackendConfig(kind="ollama", model="m", base_url="http://h:1", num_ctx=4096))
     be.complete("s", "u")
     assert sent[0]["options"]["num_ctx"] == 4096
-    with pytest.raises(RuntimeError, match="context window"):
+    with pytest.raises(ContextOverflowError, match="context window"):
         be.complete("s", "u")
 
 
@@ -118,3 +118,9 @@ def test_verification_metrics():
     m = verification_metrics(rows).iloc[0]
     assert m["n_pairs"] == 4 and m["precision"] == 0.5 and m["recall"] == 0.5
     assert m["decided_rate"] == 0.75 and m["citation_faithfulness"] == 5 / 6
+
+
+def test_parse_evidence_as_id_value_pairs():
+    v = parse_response('{"verdict": "match", "evidence": [["A.name", "Jean"], ["[B.name]", "Jehan"], ["A.sex"]], "rationale": "x"}')
+    assert v.evidence == [{"id": "A.name", "value": "Jean"}, {"id": "B.name", "value": "Jehan"},
+                          {"id": "A.sex", "value": ""}]

@@ -67,4 +67,7 @@ def parse_response(text: str) -> Verdict:
             evidence.append({"id": str(item["id"]).strip("[] "), "value": str(item.get("value", ""))})
         elif isinstance(item, str):
             evidence.append({"id": item.strip("[] "), "value": ""})
+        elif isinstance(item, (list, tuple)) and item and isinstance(item[0], str):
+            # ["A.name", "Jean Doucet"]: the pair form some models use instead of an object
+            evidence.append({"id": item[0].strip("[] "), "value": str(item[1]) if len(item) > 1 else ""})
     return Verdict(verdict, evidence, str(obj.get("rationale", "")))
