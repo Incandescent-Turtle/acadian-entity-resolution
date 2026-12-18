@@ -50,7 +50,8 @@ hard matches and pairs where the family is likely to disagree.
 ## Labelling protocol
 
 - One labeller marks each pair `match` / `not_match` / `unsure`, and whether the family decided it
-  ("family decided it", field `family_decisive`): labels are made with the whole tree visible,
+  ("family decided it", field `family_decisive`; any relative the page shows counts, the spouse
+  included, not only parents and children): labels are made with the whole tree visible,
   which can favour k=2. `unsure` pairs are kept but excluded from precision and recall.
 - The labelling page (`labeller/`, stdlib only, 127.0.0.1) shows both records and their families side
   by side, one pair per block, and **hides each pair's source, name tag and same-tree flag** (blind
@@ -143,7 +144,9 @@ Label all 190 pairs.
 - **Source 6 keeps its own question:** TF-IDF needed the family to retrieve these pairs; does the
   LLM need the family (k=2) to verify them, or can it decide from the records alone (k=0)?
 - The pooled result over all 190 pairs is secondary.
-- Break results down by `name_relation` and by "family decided it" (the labeller's term).
+- Break results down by `name_relation` and by "family decided it" (the labeller's term). The
+  second is the labeller's rough judgement, made with the whole tree visible, so that breakdown is
+  exploratory and carries no headline claim.
 
 **Scope of claims.** The 190 pairs are a purposive sample: each source over-represents some kinds
 of pair. RQ2 results therefore describe these pairs, broken down precisely. They are not an

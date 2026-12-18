@@ -20,7 +20,7 @@ comparison). Real data is available offline: `../data/parquet/` is a Parquet exp
 tables; `acadian-er snapshot` turns it into a `Personne` snapshot (`data/snapshots/webtrees/`,
 ~140k people); if the export is missing, make it from the SQL dump (README, "Getting the real data").
 Development and tests use the synthetic generator (`genealogie_acadienne.commun.synthetique`).
-The name-variant redesign is implemented but not yet run; all RQ1 results in the docs predate it.
+The RQ1 rerun with the name-variant redesign finished on 2026-12-18 (tables in `docs/RQ1.md`); the benchmark is saturated, so a combined-damage tier is the next RQ1 step.
 No hyperparameter tuning: defaults for every method.
 
 ## Commands

@@ -124,7 +124,11 @@ If HANKINSON is kept, every HARRINGTON person has a perfect duplicate; these are
   (440 people) and `@P.N.` for an unknown given name (351). They are written into `n_full`
   too, so a normalised full name reads "marie n n" or "p n saulnier"; 83 such names recur in
   several trees (350 people) and look like shared names. Another 675 given names are stand-ins
-  rather than names ("anonyme" 657, "Unknown", "?").
+  rather than names ("anonyme" 657, "Unknown", "?"). Four names say "non identifiée" in the given
+  name: "non identifiée ? SANS NOM", "Non identifiée @N.N." and "Épouse non identifiée @N.N."
+  (twice). The library's loader treats the given name as absent, but `est_inconnu` on the full
+  name returns False and `normaliser_nom` leaves "non identifiee", so check the given-name path
+  before relying on a whole-name test.
 - Inside one tree, 826 groups of people with real names share a normalised name and a birth
   year (827 with the cleaned loader, December 2026). 13 include a record with no parents. How many of
   the others list parents that do not match depends on how parents' names are compared:
