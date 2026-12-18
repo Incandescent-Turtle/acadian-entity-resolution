@@ -115,3 +115,12 @@ def test_rows_align_when_a_fact_is_missing():
     marriages = [v for lab, v in ra if lab.startswith("Marriage")]
     assert len(marriages) == 2 and all("NO DATA" in v for v in marriages)
     assert any("NO DATA" in v for lab, v in ra if lab == "Death")
+
+
+def test_row_missing_on_both_sides_is_dropped():
+    a = person(1, "I0", "Jean Alpha")
+    b = person(2, "J0", "Jehan Beta")
+    b.faits["DEAT"] = 1760
+    html = srv.render_pair(pairs3(), 0, indexer([a, b]), {})
+    assert "<th>Burial</th>" not in html and "<th>Marriage</th>" not in html
+    assert "<th>Death</th>" in html and "NO DATA" in html

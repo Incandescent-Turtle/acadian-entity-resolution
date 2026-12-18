@@ -153,6 +153,10 @@ def render_pair(pairs: list[LabelledPair], i: int, people: dict, tree_names: dic
     nm = max(len(pa.mariages) if pa else 0, len(pb.mariages) if pb else 0, 1)
     ra = person_rows(pa, tree_names, people, nm) if pa else [("Missing", _e(pr.a))]
     rb = person_rows(pb, tree_names, people, nm) if pb else [("Missing", _e(pr.b))]
+    if pa and pb:  # same rows on both sides: drop a row only when both have no data for it
+        keep = [not (x[1] == NO_DATA and y[1] == NO_DATA) for x, y in zip(ra, rb)]
+        ra = [r for r, k in zip(ra, keep) if k]
+        rb = [r for r, k in zip(rb, keep) if k]
     n = max(len(ra), len(rb))
     ra += [("", "")] * (n - len(ra))
     rb += [("", "")] * (n - len(rb))
