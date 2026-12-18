@@ -165,6 +165,10 @@ If HANKINSON is kept, every HARRINGTON person has a perfect duplicate; these are
   - So the text of a place can carry a date that is not in the event's `DATE`. Anything that
     reads the place text (place matching, text embeddings, prompts) sees it, and changing a
     record's dates does not change it. Drop such annotations before using places.
+- Some events also have an `ADDR` block (`2 ADDR` with `3 CITY` / `3 STAE` / `3 CTRY`; 12,327
+  events in the kept trees, mostly marriages, births and baptisms). It is not a second source of
+  places: every one of these events also has a `PLAC`, and the address only repeats it
+  (`PLAC Acadie, Port-Royal` with `CITY Port-Royal`). Reading `PLAC` alone loses nothing.
 - `wt_places` is a per-tree place hierarchy; `wt_place_location` has coordinates for 74% of
   its rows. Both could help standardise places.
 - The most common places are in southwestern Nova Scotia (Sainte-Anne-du-Ruisseau,
@@ -198,7 +202,6 @@ If HANKINSON is kept, every HARRINGTON person has a perfect duplicate; these are
 - People in different trees often cite the same source and page for the same event (1,639
   groups; 696 pairs of records also share the event's date). Pages are coarse ("p. 12"), so a
   shared citation suggests, but does not prove, the same person.
-- Every event with an `ADDR` block (12,327) also has a `PLAC`; the address only repeats it.
 
 ## How much the trees overlap
 Without the excluded trees (about 140,000 people):
