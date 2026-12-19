@@ -281,6 +281,9 @@ under fresh ids with no earlier label or model output shown. `scripts/rq2_relabe
 compares the answers with the original labels (the original files are not changed, and the headline
 stays on them).
 
+The re-review used the labelling page with the colour marking of corresponding names and facts
+(commit 502719d), which the original labelling did not have.
+
 | group | pairs | label changed | rate |
 |---|---|---|---|
 | disputed by a model | 93 | 2 | 0.022 |
