@@ -8,7 +8,8 @@
                  llama.cpp / TGI on a cluster. Key read from the env var `api_key_env`.
 
 All real backends send temperature (default 0) and a seed when the server
-accepts one, for reproducibility.
+accepts one, for reproducibility. `complete(..., seed=)` overrides the configured seed (used
+for the retry of an unusable reply, see docs/RQ2.md).
 """
 
 from __future__ import annotations
@@ -36,8 +37,10 @@ class MissingReplyError(LookupError):
 
 class LLMBackend(Protocol):
     name: str
+    seed: int | None          # base seed; retry attempt n uses seed + n - 1
+    supports_retry: bool      # False: the reply is stored, asking again would change nothing
 
-    def complete(self, system: str, user: str) -> str: ...
+    def complete(self, system: str, user: str, seed: int | None = None) -> str: ...
 
 
 class FakeBackend:
@@ -49,11 +52,22 @@ class FakeBackend:
     faithfulness check)."""
 
     name = "fake"
+    supports_retry = True
 
-    def __init__(self, hallucinate: bool = False):
+    def __init__(self, hallucinate: bool = False, broken_first: int = 0):
+        """`broken_first`: for every distinct prompt, the first this many calls return an empty
+        (unparseable) reply, then good ones; `seeds_seen` lists the seed of every call (tests)."""
         self.hallucinate = hallucinate
+        self.broken_first = broken_first
+        self.seed = 0
+        self.seeds_seen: list[int | None] = []
+        self._calls: dict[str, int] = {}
 
-    def complete(self, system: str, user: str) -> str:
+    def complete(self, system: str, user: str, seed: int | None = None) -> str:
+        self.seeds_seen.append(seed)
+        n = self._calls[user] = self._calls.get(user, 0) + 1
+        if n <= self.broken_first:
+            return ""
         facts = {m["id"]: m["value"] for m in _FACT_LINE.finditer(user)}
 
         def year(v: str | None) -> int | None:
@@ -88,6 +102,8 @@ class ReplayBackend:
     comes back as "" and is scored invalid, as a live HTTP failure would be."""
 
     name = "replay"
+    supports_retry = False
+    seed = None
 
     def __init__(self, cfg: BackendConfig):
         if not cfg.replay_path:
@@ -98,12 +114,17 @@ class ReplayBackend:
                 if line.strip():
                     rec = json.loads(line)
                     self.records[rec["prompt_sha1"]] = rec
+        self.last_meta: dict = {}
 
-    def complete(self, system: str, user: str) -> str:
+    def complete(self, system: str, user: str, seed: int | None = None) -> str:
+        """The seed is ignored: the stored reply is the final one of the remote run's retries.
+        `last_meta` holds `attempts` / `first_attempt_broken` of the stored record when present."""
         sha = hashlib.sha1(user.encode()).hexdigest()
+        self.last_meta = {}
         rec = self.records.get(sha)
         if rec is None:
             raise MissingReplyError(f"no replayed reply for prompt sha1 {sha}")
+        self.last_meta = {k: rec[k] for k in ("attempts", "first_attempt_broken") if k in rec}
         if rec.get("overflow"):
             raise ContextOverflowError("the remote run flagged this prompt as filling the context window")
         return rec.get("reply", "")
@@ -111,15 +132,18 @@ class ReplayBackend:
 
 class OllamaBackend:
     name = "ollama"
+    supports_retry = True
 
     def __init__(self, cfg: BackendConfig):
         self.cfg = cfg
+        self.seed = cfg.seed
         self.url = (cfg.base_url or os.environ.get("OLLAMA_URL", "http://localhost:11434")).rstrip("/")
 
-    def complete(self, system: str, user: str) -> str:
+    def complete(self, system: str, user: str, seed: int | None = None) -> str:
         options = {"temperature": self.cfg.temperature}
-        if self.cfg.seed is not None:
-            options["seed"] = self.cfg.seed
+        seed = seed if seed is not None else self.cfg.seed
+        if seed is not None:
+            options["seed"] = seed
         if self.cfg.num_ctx:
             options["num_ctx"] = self.cfg.num_ctx
         body = {"model": self.cfg.model, "stream": False, "options": options,
@@ -141,20 +165,23 @@ class OllamaBackend:
 
 class OpenAICompatBackend:
     name = "openai_compat"
+    supports_retry = True
 
     def __init__(self, cfg: BackendConfig):
         if not cfg.base_url:
             raise ValueError("openai_compat backend needs rq2.backend.base_url")
         self.cfg = cfg
+        self.seed = cfg.seed
         self.url = cfg.base_url.rstrip("/")
         self.key = os.environ.get(cfg.api_key_env, "") if cfg.api_key_env else ""
 
-    def complete(self, system: str, user: str) -> str:
+    def complete(self, system: str, user: str, seed: int | None = None) -> str:
         body = {"model": self.cfg.model, "temperature": self.cfg.temperature,
                 "messages": [{"role": "system", "content": system},
                              {"role": "user", "content": user}]}
-        if self.cfg.seed is not None:
-            body["seed"] = self.cfg.seed
+        seed = seed if seed is not None else self.cfg.seed
+        if seed is not None:
+            body["seed"] = seed
         if self.cfg.json_mode:
             body["response_format"] = {"type": "json_object"}
         headers = {"Authorization": f"Bearer {self.key}"} if self.key else {}

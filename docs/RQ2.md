@@ -205,7 +205,20 @@ pairs are sent to the model only when `rq2.include_unsure` is true (all three RQ
 gets verdict `overflow`: it is left out of every metric and counted in `n_overflow` (`n_pairs` =
 scored rows). The pairs the labeller marked `unsure` get their own exploratory table: the share of
 each verdict per source and k, and whether a pair's verdict changes with k. They have no ground
-truth, so these verdicts are never scored as right or wrong. Rerunning about 30 pairs 3 times per hosted model
+truth, so these verdicts are never scored as right or wrong. **Retry of broken replies.** A reply is broken when it parses to verdict `invalid` (empty reply,
+no JSON object, unknown verdict). It is asked again up to `rq2.backend.retry_invalid` more times
+(default 2, every model and config) with a secondary seed: attempt n uses the configured seed + n − 1
+(seeds 1 and 2 when the base seed is 0), temperature unchanged. The rule looks only at whether the
+reply is usable, never at which verdict a retry would give. A context overflow is not broken and is
+never retried. The final reply is the one scored; each record also keeps `attempts`,
+`verdict_attempt1` (the first attempt's verdict) and `seed_used`. `remote/run_ollama.py` applies the
+same policy (`--retry-invalid`) and writes `attempts` and `first_attempt_broken`; replaying such a
+file does not retry again. Every metrics table has `invalid_rate` (final, after retries) next to
+`first_attempt_invalid_rate` (before any retry) and `n_retried` (rows with more than one attempt).
+On resume, a stored record that used all its attempts is final; older records without `attempts`
+that have an empty reply are still retried.
+
+Rerunning about 30 pairs 3 times per hosted model
 to measure stability is planned, not done.
 
 ## Analysis plan (agreed 2026-12-18)

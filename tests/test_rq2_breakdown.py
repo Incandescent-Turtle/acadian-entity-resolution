@@ -23,11 +23,12 @@ def _records(out):
 
 class Recorder(FakeBackend):
     def __init__(self):
+        super().__init__()
         self.prompts = []
 
-    def complete(self, system, user):
+    def complete(self, system, user, seed=None):
         self.prompts.append((system, user))
-        return super().complete(system, user)
+        return super().complete(system, user, seed)
 
 
 def test_metadata_in_records_never_in_prompt(tiny_cfg):
@@ -43,10 +44,10 @@ def test_metadata_in_records_never_in_prompt(tiny_cfg):
 
 
 class Overflowing(FakeBackend):
-    def complete(self, system, user):
+    def complete(self, system, user, seed=None):
         if len(user) > 1500:
             raise ContextOverflowError("prompt filled the whole context window")
-        return super().complete(system, user)
+        return super().complete(system, user, seed)
 
 
 def test_overflow_recorded_and_excluded(tiny_cfg):
@@ -195,13 +196,13 @@ class Counting(FakeBackend):
         super().__init__()
         self.n, self.die_on, self.fail_on = 0, die_on, set(fail_on)
 
-    def complete(self, system, user):
+    def complete(self, system, user, seed=None):
         self.n += 1
         if self.n == self.die_on:
             raise KeyboardInterrupt
         if self.n in self.fail_on:
             raise ContextOverflowError("too long")
-        return super().complete(system, user)
+        return super().complete(system, user, seed)
 
 
 def _summary(out):
@@ -246,3 +247,86 @@ def test_resume_reruns_changed_prompt_and_errors(tiny_cfg):
     b = Counting()
     _run(tiny_cfg, people, pairs, b, resume=True, ks=[0])
     assert b.n == 1 and len(_records(out)) == len(pairs)
+
+
+# --- retry policy for broken replies ---------------------------------------------------------
+
+def _recs(out):
+    return pd.DataFrame(_records(out))
+
+
+def test_retry_recovers_on_attempt_2(tiny_cfg):
+    people, pairs = synthetic_labelled_pairs(tiny_cfg, 6)
+    fake = FakeBackend(broken_first=1)
+    rec = _recs(_run(tiny_cfg, people, pairs, fake))
+    assert (rec["attempts"] == 2).all() and (rec["verdict_attempt1"] == "invalid").all()
+    assert (rec["verdict"] != "invalid").all() and (rec["seed_used"] == 1).all()
+
+
+def test_retry_gives_up_after_three_attempts(tiny_cfg):
+    people, pairs = synthetic_labelled_pairs(tiny_cfg, 4)
+    fake = FakeBackend(broken_first=99)
+    out = _run(tiny_cfg, people, pairs, fake)
+    rec = _recs(out)
+    assert (rec["attempts"] == 3).all() and (rec["verdict"] == "invalid").all()
+    assert (rec["seed_used"] == 2).all()
+    assert set(fake.seeds_seen) == {0, 1, 2}
+    s = pd.read_csv(out / "summary.csv")
+    assert (s["invalid_rate"] == 1).all() and (s["first_attempt_invalid_rate"] == 1).all()
+    assert (s["n_retried"] == s["n_pairs"]).all()
+
+
+def test_overflow_never_retried(tiny_cfg):
+    people, pairs = synthetic_labelled_pairs(tiny_cfg, 10)
+    rec = _recs(_run(tiny_cfg, people, pairs, Overflowing()))
+    over = rec[rec["verdict"] == "overflow"]
+    assert len(over) and (over["attempts"] == 1).all()
+
+
+def test_replay_never_loops(tiny_cfg, tmp_path):
+    people, pairs = synthetic_labelled_pairs(tiny_cfg, 4)
+    from acadian_er.config import BackendConfig
+    from acadian_er.rq2 import ReplayBackend
+    items = [json.loads(l) for l in (_run(tiny_cfg, people, pairs) / "responses.jsonl").read_text().splitlines()]
+    path = tmp_path / "replay.jsonl"
+    with open(path, "w") as f:
+        for r in items:
+            f.write(json.dumps({"prompt_sha1": r["prompt_sha1"], "reply": "", "attempts": 3,
+                                "first_attempt_broken": True}) + "\n")
+    be = ReplayBackend(BackendConfig(kind="replay", replay_path=str(path)))
+    assert be.supports_retry is False
+    rec = _recs(_run(tiny_cfg, people, pairs, be))
+    assert (rec["verdict"] == "invalid").all() and (rec["attempts"] == 3).all()
+    assert (rec["verdict_attempt1"] == "invalid").all()
+
+
+def test_resume_retries_old_empty_record_but_not_a_spent_one(tiny_cfg):
+    from acadian_er.experiments.rq2 import _is_error_record
+    assert _is_error_record({"verdict": "invalid", "reply": ""})            # old run, no `attempts`
+    assert _is_error_record({"verdict": "overflow", "reply": "", "attempts": 1})
+    assert _is_error_record({"verdict": "invalid", "reply": "", "attempts": 2})
+    assert not _is_error_record({"verdict": "invalid", "reply": "", "attempts": 3})
+    assert not _is_error_record({"verdict": "invalid", "reply": "junk"})
+    people, pairs = synthetic_labelled_pairs(tiny_cfg, 4)
+    out = _run(tiny_cfg, people, pairs)
+    lines = _records(out)
+    for r in lines:   # simulate an older run: empty replies, no retry fields
+        r.update(verdict="invalid", reply="")
+        for k in ("attempts", "verdict_attempt1", "seed_used"):
+            del r[k]
+    (out / "responses.jsonl").write_text("".join(json.dumps(r) + "\n" for r in lines))
+    rec = _recs(_run(tiny_cfg, people, pairs, resume=True))
+    assert (rec["verdict"] != "invalid").all() and (rec["attempts"] == 1).all()
+
+
+def test_metrics_retry_columns_and_old_rows():
+    from acadian_er.rq2 import verification_metrics
+    base = {"k": 0, "gold": "match", "n_cited": 0, "n_faithful": 0}
+    df = pd.DataFrame([{**base, "verdict": "match", "verdict_attempt1": "invalid", "attempts": 2},
+                       {**base, "verdict": "invalid", "verdict_attempt1": "invalid", "attempts": 3},
+                       {**base, "verdict": "match", "verdict_attempt1": "match", "attempts": 1},
+                       {**base, "verdict": "match", "verdict_attempt1": None, "attempts": None}])
+    m = verification_metrics(df).iloc[0]
+    assert m["invalid_rate"] == 0.25 and m["first_attempt_invalid_rate"] == 0.5 and m["n_retried"] == 2
+    old = verification_metrics(df[["k", "gold", "n_cited", "n_faithful", "verdict"]]).iloc[0]
+    assert old["first_attempt_invalid_rate"] == old["invalid_rate"] and old["n_retried"] == 0

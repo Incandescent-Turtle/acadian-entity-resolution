@@ -3,8 +3,8 @@
     python run_ollama.py --prompts prompts.jsonl --out replies.jsonl --model-tag jellyfish-8b \
         --hf-repo <repo> --hf-file <file>.gguf --modelfile Jellyfish-8B.Modelfile --install-ollama
 
-Appends one JSON line per prompt: {pair_id, k, prompt_sha1, reply, prompt_eval_count, overflow
-[, error]}. Re-running skips (pair_id, k, prompt_sha1) already in --out. The request body mirrors
+Appends one JSON line per prompt: {pair_id, k, prompt_sha1, reply, prompt_eval_count, overflow,
+attempts, first_attempt_broken[, error]}. Re-running skips (pair_id, k, prompt_sha1) already in --out. The request body mirrors
 acadian_er.rq2.backends.OllamaBackend (a test keeps them equal).
 """
 
@@ -35,6 +35,22 @@ def build_body(model: str, system: str, user: str, num_ctx: int | None, temperat
     if json_mode:
         body["format"] = "json"
     return body
+
+
+def is_usable(reply: str) -> bool:
+    """A reply is usable when it holds a JSON object with a string "verdict" (any value; the
+    parser in acadian_er judges the value). Mirrors, loosely, the project parser's first step."""
+    text = reply.replace("```json", "").replace("```", "")
+    start = text.find("{")
+    while start != -1:
+        try:
+            obj, _ = json.JSONDecoder().raw_decode(text[start:])
+            if isinstance(obj, dict) and isinstance(obj.get("verdict"), str):
+                return True
+        except json.JSONDecodeError:
+            pass
+        start = text.find("{", start + 1)
+    return False
 
 
 def install_ollama() -> None:
@@ -108,6 +124,9 @@ def main() -> None:
     ap.add_argument("--install-ollama", action="store_true")
     ap.add_argument("--no-json-mode", action="store_true")
     ap.add_argument("--timeout", type=float, default=300.0)
+    ap.add_argument("--retry-invalid", type=int, default=2,
+                    help="extra attempts for a reply that is not a JSON object with a verdict; "
+                         "attempt n uses seed n-1 (0 is the first attempt's seed)")
     a = ap.parse_args()
     url = a.ollama_url.rstrip("/")
 
@@ -134,12 +153,21 @@ def main() -> None:
     t0 = time.time()
     with open(out, "a", encoding="utf-8") as f:
         for i, p in enumerate(todo, 1):
-            body = build_body(a.model_tag, p["system"], p["user"], a.num_ctx,
-                              json_mode=not a.no_json_mode)
-            reply, used, err = ask(url, body, a.timeout)
+            attempts, first_broken = 0, False
+            while True:
+                attempts += 1
+                body = build_body(a.model_tag, p["system"], p["user"], a.num_ctx,
+                                  json_mode=not a.no_json_mode, seed=attempts - 1)
+                reply, used, err = ask(url, body, a.timeout)
+                overflow = bool(a.num_ctx and used is not None and used >= a.num_ctx)
+                broken = not overflow and not is_usable(reply)
+                if attempts == 1:
+                    first_broken = broken
+                if not broken or attempts > a.retry_invalid:
+                    break
             rec = {"pair_id": p["pair_id"], "k": p["k"], "prompt_sha1": p["prompt_sha1"],
-                   "reply": reply, "prompt_eval_count": used,
-                   "overflow": bool(a.num_ctx and used is not None and used >= a.num_ctx)}
+                   "reply": reply, "prompt_eval_count": used, "overflow": overflow,
+                   "attempts": attempts, "first_attempt_broken": first_broken}
             if err:
                 rec["error"] = err
             f.write(json.dumps(rec, ensure_ascii=False) + "\n")

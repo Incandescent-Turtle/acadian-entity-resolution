@@ -6,7 +6,7 @@ not_match / insufficient / invalid. The positive class is "match":
   recall    = TP / gold match           (insufficient on a gold match is a miss)
   F1
 plus decided_rate (share not insufficient/invalid), accuracy_on_decided,
-invalid_rate, and faithfulness (share of citations supported; share of replies
+invalid_rate (final, after the retries), first_attempt_invalid_rate, n_retried, and faithfulness (share of citations supported; share of replies
 with every citation supported). Rows with verdict "overflow" (prompt did not fit the context
 window) are excluded from all of these and counted in `n_overflow`.
 """
@@ -30,7 +30,8 @@ GROUPS: dict[str, tuple[str, ...] | None] = {
 
 _METRIC_COLUMNS = ["k", "n_pairs", "n_overflow", "n_gold_match", "precision", "recall", "f1",
                    "decided_rate", "accuracy_on_decided", "invalid_rate",
-                   "citation_faithfulness", "fully_faithful_replies"]
+                   "citation_faithfulness", "fully_faithful_replies",
+                   "first_attempt_invalid_rate", "n_retried"]
 
 
 def _metrics(g: pd.DataFrame) -> dict:
@@ -47,6 +48,9 @@ def _metrics(g: pd.DataFrame) -> dict:
     decided = g["verdict"].isin(["match", "not_match"])
     correct = ((g["verdict"] == g["gold"]) & decided).sum()
     cited = int(g["n_cited"].sum())
+    # first attempt before any retry; rows without `verdict_attempt1` (older runs) count as final
+    first = g["verdict_attempt1"].fillna(g["verdict"]) if "verdict_attempt1" in g else g["verdict"]
+    n_retried = int((g["attempts"] > 1).sum()) if "attempts" in g else 0
     return {
         "n_pairs": len(g), "n_overflow": n_overflow, "n_gold_match": int(gold_match.sum()),
         "precision": precision, "recall": recall, "f1": f1,
@@ -55,6 +59,8 @@ def _metrics(g: pd.DataFrame) -> dict:
         "invalid_rate": float((g["verdict"] == "invalid").mean()) if len(g) else 0.0,
         "citation_faithfulness": float(g["n_faithful"].sum() / cited) if cited else float("nan"),
         "fully_faithful_replies": float((g["n_faithful"] == g["n_cited"]).mean()) if len(g) else 0.0,
+        "first_attempt_invalid_rate": float((first == "invalid").mean()) if len(g) else 0.0,
+        "n_retried": n_retried,
     }
 
 

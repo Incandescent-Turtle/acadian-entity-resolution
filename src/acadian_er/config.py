@@ -178,6 +178,7 @@ class BackendConfig:
     json_mode: bool = True
     num_ctx: int | None = None               # ollama context window in tokens (its default is small)
     replay_path: str = ""                    # replay: JSONL of replies from remote/run_ollama.py
+    retry_invalid: int = 2                   # extra attempts for an unusable reply (secondary seeds)
 
 
 CANDIDATE_SOURCES = ("shared_citation", "tfidf_names_differ", "old_method",

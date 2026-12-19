@@ -39,7 +39,8 @@ from ..rq2.backends import LLMBackend, MissingReplyError
 
 RECORD_COLUMNS = ["pair_id", "k", "gold", "source", "other_sources", "name_relation",
                   "family_decisive", "same_tree", "verdict", "n_facts", "n_cited", "n_faithful",
-                  "unsupported", "evidence", "rationale", "parse_error", "prompt_sha1", "reply"]
+                  "unsupported", "evidence", "rationale", "parse_error", "prompt_sha1", "reply",
+                  "attempts", "verdict_attempt1", "seed_used"]
 
 
 def rq2_dir(cfg: Config) -> Path:
@@ -181,8 +182,11 @@ def synthetic_labelled_pairs(cfg: Config, n: int) -> tuple[list[Personne], list[
     return pop.personnes, pairs
 
 
-def _is_error_record(rec: dict) -> bool:
-    """A stored answer that must be retried on resume: overflow, or no reply at all."""
+def _is_error_record(rec: dict, retry_invalid: int = 2) -> bool:
+    """A stored answer that must be retried on resume: overflow, or no reply at all. A record that
+    already used every attempt of the retry policy (`attempts` > retry_invalid) is final."""
+    if rec.get("attempts", 0) > retry_invalid:
+        return False
     return rec.get("verdict") == "overflow" or (rec.get("verdict") == "invalid" and not rec.get("reply"))
 
 
@@ -247,7 +251,7 @@ def stage_verify(cfg: Config, people: list[Personne] | None = None,
     for pair, k, _ctx, _system, _user, sha in items:
         old = stored.get((pair.pair_id, k))
         slots.append(old if old is not None and old.get("prompt_sha1") == sha
-                     and not _is_error_record(old) else None)
+                     and not _is_error_record(old, rc.backend.retry_invalid) else None)
     n_reused = sum(r is not None for r in slots)
     with open(path, "w", encoding="utf-8") as f:
         # a resumed run keeps only the reused lines (retried or changed ones are dropped), then appends
@@ -266,20 +270,36 @@ def stage_verify(cfg: Config, people: list[Personne] | None = None,
                              "other_sources": pair.other_sources, "name_relation": pair.name_relation,
                              "family_decisive": pair.family_decisive, "same_tree": pair.same_tree})
                 continue
-            overflow = False
-            try:
-                reply = backend.complete(system, user)
-            except ContextOverflowError as exc:   # no answer: counted apart, in no metric
-                reply, overflow = "", True
-                log(f"  context overflow on {pair.pair_id} k={k}: {exc}")
-            except MissingReplyError:   # a prompt the replay file lacks is a bug, not a reply
-                raise
-            except Exception as exc:  # network / server errors: recorded, not fatal
-                reply = ""
-                log(f"  backend error on {pair.pair_id} k={k}: {exc}")
-            v = parse_response(reply)
-            if overflow:
-                v = dataclasses.replace(v, verdict="overflow", error="context overflow")
+            base = backend.seed
+            max_attempts = 1 + (rc.backend.retry_invalid if backend.supports_retry else 0)
+            attempts, first_verdict = 0, None
+            while True:
+                attempts += 1
+                # secondary seed: attempt n uses base + n - 1, temperature unchanged
+                seed_used = base + attempts - 1 if base is not None else None
+                overflow = False
+                try:
+                    reply = backend.complete(system, user, seed=seed_used)
+                except ContextOverflowError as exc:   # no answer: counted apart, in no metric, never retried
+                    reply, overflow = "", True
+                    log(f"  context overflow on {pair.pair_id} k={k}: {exc}")
+                except MissingReplyError:   # a prompt the replay file lacks is a bug, not a reply
+                    raise
+                except Exception as exc:  # network / server errors: recorded, not fatal
+                    reply = ""
+                    log(f"  backend error on {pair.pair_id} k={k}: {exc}")
+                v = parse_response(reply)
+                if overflow:
+                    v = dataclasses.replace(v, verdict="overflow", error="context overflow")
+                if first_verdict is None:
+                    first_verdict = v.verdict
+                if v.verdict != "invalid" or attempts >= max_attempts:
+                    break
+            meta = getattr(backend, "last_meta", None) or {}
+            if not backend.supports_retry:   # replay: what the remote run recorded, if anything
+                attempts = meta.get("attempts", 1)
+                if meta.get("first_attempt_broken"):
+                    first_verdict = "invalid"
             faith = check_faithfulness(v.evidence, ctx)
             # pair metadata is for the analysis only; it never reaches the prompt
             record = {"pair_id": pair.pair_id, "k": k, "gold": pair.label,
@@ -290,7 +310,9 @@ def stage_verify(cfg: Config, people: list[Personne] | None = None,
                       "n_cited": faith.n_cited, "n_faithful": faith.n_faithful,
                       "unsupported": faith.unsupported, "evidence": v.evidence,
                       "rationale": v.rationale, "parse_error": v.error,
-                      "prompt_sha1": sha, "reply": reply}
+                      "prompt_sha1": sha, "reply": reply,
+                      "attempts": attempts, "verdict_attempt1": first_verdict,
+                      "seed_used": seed_used}
             f.write(json.dumps(record, ensure_ascii=False) + "\n")
             f.flush()   # a killed run leaves only complete lines
             rows.append(record)

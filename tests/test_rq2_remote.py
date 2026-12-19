@@ -126,3 +126,17 @@ def test_replay_backend_direct(tmp_path):
     p.write_text(json.dumps({"pair_id": "x", "k": 0, "prompt_sha1": sha, "reply": "", "overflow": True}) + "\n")
     with pytest.raises(ContextOverflowError):
         ReplayBackend(BackendConfig(kind="replay", replay_path=str(p))).complete("s", "u")
+
+
+def test_runner_retry_changes_only_the_seed():
+    first = runner.build_body("m", "sys", "user", 8192, seed=0)
+    retry = runner.build_body("m", "sys", "user", 8192, seed=1)
+    assert first["options"]["seed"] == 0 and retry["options"]["seed"] == 1
+    first["options"]["seed"] = 1
+    assert first == retry
+
+
+def test_runner_usable_reply():
+    assert runner.is_usable('```json\n{"verdict": "match"}\n```')
+    assert runner.is_usable('text {"verdict": "banana"} text')
+    assert not runner.is_usable("") and not runner.is_usable("no json") and not runner.is_usable('{"a": 1}')

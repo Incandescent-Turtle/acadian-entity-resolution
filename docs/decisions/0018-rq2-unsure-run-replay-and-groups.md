@@ -19,6 +19,15 @@ and runs need to survive interruption.
   backend. Each notebook run is a separate result directory.
 - **`rq2.resume` reuses replies by prompt hash** (errors and overflow are retried), and replies
   are flushed after every call, so an interrupted or extended run does not repeat finished calls.
+- **Broken replies are retried with secondary seeds** (decided 2026-12-18, after a partial local run
+  showed empty replies, and before any local-model precision or recall had been computed): a reply
+  that parses to no usable verdict (empty, no JSON object, unknown verdict) is retried up to twice,
+  with seeds 1 and 2 (base seed 0); temperature, context size and prompt do not change. Context
+  overflow is never retried. The rule depends only on whether the reply is usable. Each record keeps
+  `attempts`, `verdict_attempt1` and `seed_used`, and the result tables report the first-attempt
+  invalid rate next to the final one. A reply still invalid after the last attempt is scored as
+  `invalid`: a missed match for recall, not a false match, and outside the decided rate. The hosted
+  run had no invalid replies and was made before the rule, so it is unaffected.
 
 **Consequences.**
 - Real names leave the machine for the hosted model and for the notebook route; both are stated in
