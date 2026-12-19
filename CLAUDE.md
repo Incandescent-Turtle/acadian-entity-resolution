@@ -34,6 +34,8 @@ uv run acadian-er rq1 --config configs/rq1_webtrees.yaml        # about 64 min a
 uv run acadian-er rq2 --config configs/rq2_llama_replay.yaml    # score replies from a notebook run (replay configs)
 uv run --env-file .env acadian-er rq2 --config configs/rq2_openai_compat.yaml   # hosted (resume: true reuses paid replies)
 uv run python scripts/rq2_export_prompts.py --config configs/rq2_batch2_export.yaml  # prompts for remote/run_ollama.py
+uv run python scripts/remote_runs.py plan --prompts data/rq2/remote/prompts.jsonl --shards 3 --name RUN --model-tag T --modelfile F  # notebook run: prints kaggle commands
+uv run python scripts/remote_runs.py status|fetch|resume RUN    # watch RUN --every 600 (nohup); merge RUN --out replies.jsonl
 ```
 Stages: `snapshot synth benchmark train evaluate report rq1 rq1-unblocked rq1-nameless rq2-candidates rq2-retag rq2 rq2-profile rq2-synthetic`
 (see "How to run" in `docs/RQ1.md` and `docs/RQ2.md`; which config produced which RQ2 result: `docs/RQ2.md`, "Results").
