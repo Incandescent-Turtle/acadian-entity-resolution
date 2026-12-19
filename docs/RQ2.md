@@ -69,7 +69,7 @@ counts the spouse as family, and is a rough judgement), and 62 pairs are same-tr
   before being added. Going back shows the saved answer. It resumes at the first unlabelled pair.
 - Effort: 1–2 minutes a pair, 3–5 hours for 190. There was one labeller; a second labeller on about
   40 pairs, for Cohen's kappa, was optional and is not done.
-- The identifiers and labels, without names or notes, are committed in [`pairs/`](../pairs/README.md).
+- The identifiers and labels, without names or notes, are committed in [`pairs/`](../pairs/README.md) (batch 1: `rq2_labelled_pairs.csv`; batch 2: `rq2_batch2_labelled_pairs.csv`).
 - Format, one JSON object per line (`data/rq2/labelled_pairs.jsonl`, never committed):
   ```json
   {"pair_id": "p0001", "tree_a": 12, "id_a": "I345", "tree_b": 40, "id_b": "I77",
