@@ -1,0 +1,26 @@
+# RQ2 batch 2 scored from the notebook llama3.1:8b-instruct-q4_K_M replies (num_ctx 16384).
+name: rq2_b2_llama_kaggle
+seed: 0
+results_dir: results
+
+data:
+  source: snapshot
+  snapshot_dir: data/snapshots/webtrees
+
+rq2:
+  include_unsure: true
+  backend:
+    kind: replay
+    replay_path: data/rq2/remote/b2_llama_replies.jsonl
+    json_mode: true
+    num_ctx: 16384
+  ks: [0, 1, 2]
+  labels_path: data/rq2/batch2_labelled_pairs.jsonl
+  candidates_out: data/rq2/batch2_candidates_to_label.jsonl
+  exclude_pairs_from: [data/rq2/candidates_to_label.jsonl]
+  pair_id_start: 191
+  marriage_group_cap: 4
+  candidate_sources:
+    - {name: b2_shared_citation, quota: 100}
+    - {name: b2_same_name_year, quota: 60}
+    - {name: b2_same_marriage_date, quota: 40}

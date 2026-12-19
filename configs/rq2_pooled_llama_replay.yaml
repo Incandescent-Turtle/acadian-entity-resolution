@@ -1,0 +1,21 @@
+# RQ2 pooled (batch 1 retagged + batch 2) scored from the notebook llama3.1:8b replies of both
+# batches, concatenated into one replies file.
+name: rq2_pooled_llama_kaggle
+seed: 0
+results_dir: results
+
+data:
+  source: snapshot
+  snapshot_dir: data/snapshots/webtrees
+
+rq2:
+  include_unsure: true
+  backend:
+    kind: replay
+    replay_path: data/rq2/remote/pooled_llama_replies.jsonl
+    json_mode: true
+    num_ctx: 8192            # batch-1 window; records run at 16384 carry their own num_ctx
+  ks: [0, 1, 2]
+  labels_path: data/rq2/labelled_pairs.retagged.jsonl
+  extra_labels_paths: [data/rq2/batch2_labelled_pairs.jsonl]
+  candidates_out: data/rq2/candidates_to_label.jsonl

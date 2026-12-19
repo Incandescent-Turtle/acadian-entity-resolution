@@ -1,0 +1,20 @@
+# RQ2 pooled (batch 1 retagged + batch 2) scored from the notebook Jellyfish-8B replies of both batches, concatenated. Not yet run.
+name: rq2_pooled_jellyfish_kaggle
+seed: 0
+results_dir: results
+
+data:
+  source: snapshot
+  snapshot_dir: data/snapshots/webtrees
+
+rq2:
+  include_unsure: true
+  backend:
+    kind: replay
+    replay_path: data/rq2/remote/pooled_jellyfish_replies.jsonl
+    json_mode: true
+    num_ctx: 8192
+  ks: [0, 1, 2]
+  labels_path: data/rq2/labelled_pairs.retagged.jsonl
+  extra_labels_paths: [data/rq2/batch2_labelled_pairs.jsonl]
+  candidates_out: data/rq2/candidates_to_label.jsonl

@@ -1,0 +1,33 @@
+# RQ2 batch 2, blind pre-run of the hosted model (ADR 0019): run before the labels existed, with every
+# pair marked unsure in data/rq2/remote/b2_all_unsure.jsonl so that all 200 pairs are sent, k=0..3.
+# Same `name` as configs/rq2_batch2.yaml: that config then rescored these replies with the real labels
+# (resume), so no reply was seen or chosen after labelling.
+name: rq2_batch2
+seed: 0
+results_dir: results
+
+data:
+  source: snapshot
+  snapshot_dir: data/snapshots/webtrees
+
+rq2:
+  resume: true
+  include_unsure: true
+  backend:
+    kind: openai_compat
+    base_url: https://openrouter.ai/api/v1
+    model: openai/gpt-4.1-mini
+    api_key_env: OPENROUTER_API_KEY
+    temperature: 0.0
+    seed: 0
+    json_mode: true
+  ks: [0, 1, 2, 3]
+  labels_path: data/rq2/remote/b2_all_unsure.jsonl
+  candidates_out: data/rq2/batch2_candidates_to_label.jsonl
+  exclude_pairs_from: [data/rq2/candidates_to_label.jsonl]   # no batch-1 pair again
+  pair_id_start: 191                                         # ids continue after p0190
+  marriage_group_cap: 4
+  candidate_sources:       # in order; a shortfall passes to the next ones
+    - {name: b2_shared_citation, quota: 100}
+    - {name: b2_same_name_year, quota: 60}
+    - {name: b2_same_marriage_date, quota: 40}

@@ -21,6 +21,6 @@ rq2:
     seed: 0
     json_mode: true
   ks: [0, 1, 2, 3]
-  labels_path: data/rq2/labelled_pairs.jsonl
+  labels_path: data/rq2/labelled_pairs.retagged.jsonl
   extra_labels_paths: [data/rq2/batch2_labelled_pairs.jsonl]
   candidates_out: data/rq2/candidates_to_label.jsonl

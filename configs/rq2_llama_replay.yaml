@@ -19,7 +19,7 @@ rq2:
     json_mode: true
     num_ctx: 8192            # what the remote run used; its overflow flags are replayed
   ks: [0, 1, 2]           # k=3 is hosted-only: prompts exceed the 8k local context (median ~6.5k tokens)
-  labels_path: data/rq2/labelled_pairs.jsonl
+  labels_path: data/rq2/labelled_pairs.retagged.jsonl
   candidates_out: data/rq2/candidates_to_label.jsonl
   candidate_sources:       # pair sources in order; a shortfall passes to the next ones
     - {name: shared_citation, quota: 40}

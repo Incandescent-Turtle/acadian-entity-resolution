@@ -9,6 +9,7 @@ data:
   snapshot_dir: data/snapshots/webtrees
 
 rq2:
+  resume: true
   # pairs the labeller marked unsure are run too, as an exploratory extra (never scored)
   include_unsure: true
   backend:
@@ -22,7 +23,7 @@ rq2:
     seed: 0
     json_mode: true
   ks: [0, 1, 2, 3]
-  labels_path: data/rq2/labelled_pairs.jsonl
+  labels_path: data/rq2/labelled_pairs.retagged.jsonl
   candidates_out: data/rq2/candidates_to_label.jsonl
   candidate_sources:       # pair sources in order; a shortfall passes to the next ones
     - {name: shared_citation, quota: 40}
