@@ -8,6 +8,7 @@ import argparse
 import dataclasses
 import html
 import json
+import re
 import os
 import shutil
 import tempfile
@@ -16,6 +17,7 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
+from genealogie_acadienne.commun.variantes import NiveauNom, comparer_noms
 from acadian_er.rq2.labels import LABELS, LabelledPair, read_labels
 
 FACTS = (("BIRT", "Birth"), ("CHR", "Baptism"), ("DEAT", "Death"), ("BURI", "Burial"))
@@ -147,6 +149,60 @@ def person_rows(p, tree_names: dict, index: dict, n_marriages: int = 1) -> list[
     return rows
 
 
+FAMILY_ROWS = {"Parents", "Spouses", "Children", "Siblings", "Grandparents"}
+NAME_ROWS = FAMILY_ROWS | {"Name", "Other names"}
+PALETTE = ("#c8f0c8", "#ffe0a8", "#bfe0ff", "#f5c6ea", "#fff3a0", "#c9f2ef", "#ffc9c0", "#dcd2ff")
+
+
+def _name_part(item: str) -> str:
+    """Name of a display item such as 'Marie Doucet (1700–1750)' (HTML-unescaped, years dropped)."""
+    return re.sub(r"\s*\([^()]*\)\s*$", "", html.unescape(item)).strip()
+
+
+def _name_score(x: str, y: str) -> int:
+    """0 when no name part is shared; else higher is closer. Uses the library's graded name
+    comparison with variants, and a single shared given name or surname is enough."""
+    r = comparer_noms(_name_part(x), None, _name_part(y), None)
+    if r.prenoms < NiveauNom.PARTIEL and r.noms_famille < NiveauNom.VARIANTE:
+        return 0
+    years = lambda t: re.findall(r"\d{4}", html.unescape(t))
+    return 1 + 10 * int(r.prenoms) + int(r.noms_famille) + (5 if years(x) and years(x) == years(y) else 0)
+
+
+def _pair_items(la: str, xs: list[str], ys: list[str]) -> list[tuple[int, int]]:
+    """One-to-one pairs of corresponding items, best first (greedy)."""
+    if la in NAME_ROWS:
+        cand = [(_name_score(x, y), i, j) for i, x in enumerate(xs) for j, y in enumerate(ys)]
+    else:
+        cand = [(1, i, j) for i, x in enumerate(xs) for j, y in enumerate(ys)
+                if x.strip().lower() == y.strip().lower()]
+    out, ui, uj = [], set(), set()
+    for sc, i, j in sorted((c for c in cand if c[0] > 0), key=lambda c: -c[0]):
+        if i not in ui and j not in uj:
+            out.append((i, j)); ui.add(i); uj.add(j)
+    return out
+
+
+def _mark_rows(ra: list, rb: list) -> int:
+    """Colour the corresponding items of aligned rows in place: each pair gets its own colour,
+    on both sides. Name rows match by name variants (even one shared name); the rest by exact text."""
+    n = 0
+    for k, (x, y) in enumerate(zip(ra, rb)):
+        la, va, vb = x[0], x[1], y[1]
+        if NO_DATA in (va, vb) or not va or not vb or la == "Tree / xref":
+            continue
+        sep = "<br>" if la in FAMILY_ROWS else ("; " if la == "Other names" else
+                                                 (" — " if la in {f[1] for f in FACTS} or la.startswith("Marriage") else None))
+        xs, ys = (va.split(sep), vb.split(sep)) if sep else ([va], [vb])
+        wa, wb = list(xs), list(ys)
+        for i, j in _pair_items(la, xs, ys):
+            c = PALETTE[n % len(PALETTE)]; n += 1
+            wa[i] = f'<span style="background:{c}">{xs[i]}</span>'
+            wb[j] = f'<span style="background:{c}">{ys[j]}</span>'
+        ra[k], rb[k] = (x[0], (sep or "").join(wa)), (y[0], (sep or "").join(wb))
+    return n
+
+
 def render_pair(pairs: list[LabelledPair], i: int, people: dict, tree_names: dict) -> str:
     pr = pairs[i]
     pa, pb = people.get(pr.a), people.get(pr.b)
@@ -160,6 +216,8 @@ def render_pair(pairs: list[LabelledPair], i: int, people: dict, tree_names: dic
     n = max(len(ra), len(rb))
     ra += [("", "")] * (n - len(ra))
     rb += [("", "")] * (n - len(rb))
+    if pa and pb:
+        _mark_rows(ra, rb)
     table = "".join(f"<tr><th>{_e(x[0])}</th><td>{x[1]}</td><th>{_e(y[0])}</th><td>{y[1]}</td></tr>"
                     for x, y in zip(ra, rb))
     fd = " checked" if pr.family_decisive else ""
