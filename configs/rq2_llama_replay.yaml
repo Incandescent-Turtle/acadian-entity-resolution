@@ -1,0 +1,32 @@
+# RQ2 scored from replies a remote GPU notebook produced with llama3.1:8b-instruct-q4_K_M (the same Ollama
+# library build as configs/rq2_ollama.yaml), docs/RQ2.md "Running a model on a remote GPU notebook". Its own
+# `name`, so it does not overwrite a local run's results. The prompts are the same as for any other model.
+#   acadian-er rq2 --config configs/rq2_llama_replay.yaml
+name: rq2_llama_kaggle
+seed: 0
+results_dir: results
+
+data:
+  source: snapshot
+  snapshot_dir: data/snapshots/webtrees
+
+rq2:
+  # pairs the labeller marked unsure are run too, as an exploratory extra (never scored)
+  include_unsure: true
+  backend:
+    kind: replay
+    replay_path: data/rq2/remote/llama_replies.jsonl
+    json_mode: true
+    num_ctx: 8192            # what the remote run used; its overflow flags are replayed
+  ks: [0, 1, 2]           # k=3 is hosted-only: prompts exceed the 8k local context (median ~6.5k tokens)
+  labels_path: data/rq2/labelled_pairs.jsonl
+  candidates_out: data/rq2/candidates_to_label.jsonl
+  candidate_sources:       # pair sources in order; a shortfall passes to the next ones
+    - {name: shared_citation, quota: 40}
+    - {name: tfidf_names_differ, quota: 50}
+    - {name: old_method, quota: 30}
+    - {name: same_name_year_diff_parents, quota: 30}
+    - {name: random_same_surname, quota: 20}
+    - {name: tfidf_family_only, quota: 20}
+  n_queries: 300
+  top_n: 3
