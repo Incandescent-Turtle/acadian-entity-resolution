@@ -256,6 +256,18 @@ def build_prompt_items(cfg: Config, people: list[Personne], pairs: list[Labelled
     return items
 
 
+def _reparse(old: dict, ctx) -> dict:
+    """A stored record with its verdict, citations and faithfulness recomputed from its reply.
+    Overflow and backend-error records have no reply to parse and are returned as they are."""
+    if old.get("verdict") == "overflow" or old.get("backend_error"):
+        return old
+    v = parse_response(old.get("reply") or "")
+    faith = check_faithfulness(v.evidence, ctx)
+    return {**old, "verdict": v.verdict, "n_facts": len(ctx.facts), "n_cited": faith.n_cited,
+            "n_faithful": faith.n_faithful, "unsupported": faith.unsupported,
+            "evidence": v.evidence, "rationale": v.rationale, "parse_error": v.error}
+
+
 def stage_verify(cfg: Config, people: list[Personne] | None = None,
                  pairs: list[LabelledPair] | None = None, backend: LLMBackend | None = None,
                  log=print) -> pd.DataFrame:
@@ -276,6 +288,9 @@ def stage_verify(cfg: Config, people: list[Personne] | None = None,
         old = stored.get((pair.pair_id, k))
         slots.append(old if old is not None and old.get("prompt_sha1") == sha
                      and not _is_error_record(old, rc.backend.retry_invalid) else None)
+    # parsed fields are derived, never trusted from the file: re-parse each reused reply, so a parser
+    # fix applies when stored replies are rescored (no new calls)
+    slots = [_reparse(old, item[2]) if old is not None else None for old, item in zip(slots, items)]
     n_reused = sum(r is not None for r in slots)
     with open(path, "w", encoding="utf-8") as f:
         # a resumed run keeps only the reused lines (retried or changed ones are dropped), then appends

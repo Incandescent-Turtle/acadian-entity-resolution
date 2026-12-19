@@ -30,6 +30,7 @@ class Verdict:
     error: str | None = None
 
 
+_FACT_ID = re.compile(r"^(?:[AB](?:\.[a-z_0-9]+)+|name_comparison)$")
 _ID_THEN_VALUE = re.compile(r"^\[?(?P<id>[AB](?:\.[a-z_0-9]+)+)\]?\s*[:=-]?\s*(?P<value>.*)$", re.DOTALL)
 
 
@@ -68,6 +69,11 @@ def parse_response(text: str) -> Verdict:
     for item in obj.get("evidence") or []:
         if isinstance(item, dict) and "id" in item:
             evidence.append({"id": str(item["id"]).strip("[] "), "value": str(item.get("value", ""))})
+        elif isinstance(item, dict):
+            # {"A.name": "Jean Doucet"}: the fact id as the key (gpt-4.1-mini writes about a third of
+            # its citations this way); keys that are not fact ids are ignored
+            evidence.extend({"id": str(key).strip("[] "), "value": str(val)}
+                            for key, val in item.items() if _FACT_ID.match(str(key).strip("[] ")))
         elif isinstance(item, str):
             # "[A.name] Jean Doucet" (id and value in one string) or a bare "A.name"
             m = _ID_THEN_VALUE.match(item.strip())

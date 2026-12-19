@@ -355,3 +355,20 @@ def test_active_groups_pooled_only_with_batch2():
     assert set(active_groups(b1)) == {"headline", "family_informed", "all"}
     both = pd.DataFrame({"source": ["shared_citation", "b2_same_name_year"]})
     assert set(active_groups(both)) == {"headline", "batch2", "pooled_main", "all"}
+
+
+def test_resume_reparses_stored_replies(tiny_cfg):
+    """Parsed fields are recomputed from the stored reply on resume (a parser fix applies to old
+    replies without new calls); a stale stored n_cited is not kept."""
+    people, pairs = synthetic_labelled_pairs(tiny_cfg, 4)
+    out = _run(tiny_cfg, people, pairs, Counting(), ks=[0])
+    path = out / "responses.jsonl"
+    recs = _records(out)
+    fresh = {(r["pair_id"], r["k"]): (r["verdict"], r["n_cited"], r["n_faithful"]) for r in recs}
+    with open(path, "w", encoding="utf-8") as f:
+        for r in recs:   # corrupt the parsed fields, keep the reply
+            f.write(json.dumps({**r, "n_cited": 99, "n_faithful": 0, "evidence": []}) + "\n")
+    b = Counting()
+    out = _run(tiny_cfg, people, pairs, b, resume=True, ks=[0])
+    assert b.n == 0
+    assert {(r["pair_id"], r["k"]): (r["verdict"], r["n_cited"], r["n_faithful"]) for r in _records(out)} == fresh

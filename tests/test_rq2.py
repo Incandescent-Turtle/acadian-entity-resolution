@@ -130,3 +130,13 @@ def test_parse_evidence_as_one_string():
     v = parse_response('{"verdict": "match", "evidence": ["[A.name] Jean Doucet", "B.birth.date: 1700", "A.sex"], "rationale": "x"}')
     assert v.evidence == [{"id": "A.name", "value": "Jean Doucet"}, {"id": "B.birth.date", "value": "1700"},
                           {"id": "A.sex", "value": ""}]
+
+
+def test_parse_fact_id_as_key():
+    reply = json.dumps({"verdict": "match", "rationale": "r",
+                        "evidence": [{"A.name": "Jean Doucet"}, {"B.birth.date": "1840"},
+                                     {"name_comparison": "identical"}, {"note": "ignored"}]})
+    v = parse_response(reply)
+    assert v.verdict == "match"
+    assert v.evidence == [{"id": "A.name", "value": "Jean Doucet"}, {"id": "B.birth.date", "value": "1840"},
+                          {"id": "name_comparison", "value": "identical"}]
