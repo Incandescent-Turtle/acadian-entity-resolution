@@ -1,7 +1,7 @@
 # Progress
 
 Status and to-do only. Designs and results: [RQ1.md](RQ1.md), [RQ2.md](RQ2.md); data facts:
-[DATASET_NOTES.md](DATASET_NOTES.md); decisions: [DECISIONS.md](DECISIONS.md). Last updated 2026-12-18.
+[DATASET_NOTES.md](DATASET_NOTES.md); decisions: [DECISIONS.md](DECISIONS.md). Last updated 2026-12-19.
 
 ## Where we are
 
@@ -17,19 +17,15 @@ Status and to-do only. Designs and results: [RQ1.md](RQ1.md), [RQ2.md](RQ2.md); 
 1. **Runs are finished (decision 2026-12-18: no more model runs).** Jellyfish-8B is scored on
    batch 1 only; its batch-2 runs were stopped (runaway generation) and not repeated; its failure is
    written up in [RQ2.md](RQ2.md), "Results". All runs were rescored after the citation-parser fix.
-   Left: delete the remaining remote notebooks and datasets (rq2-jellyfish-run, rq2-b2-llama-run;
-   datasets rq2-prompts-jellyfish, rq2-batch2-prompts) once nothing needs their outputs; update the
-   report's faithfulness paragraph (`report/RQ2.tex`) to the rescored numbers.
-2. **Blind label re-review (done, not committed).** 175 pairs re-labelled; 4 labels changed (2 of 93
+   The remote notebooks and datasets are deleted; the report uses the rescored faithfulness numbers.
+2. **Blind label re-review (done).** 175 pairs re-labelled; 4 labels changed (2 of 93
    disputed, 2 of 82 controls), no F1 moved by more than 0.003. Results and the unreliable
    family-decided tick are in [RQ2.md](RQ2.md), "Label re-review"; script
-   `scripts/rq2_relabel_analysis.py`. The headline stays on the original labels. Left: mention it in
-   the report's threats to validity.
-3. **`rq2-profile`:** the stage is built and tested; run it (the RQ1 checkpoints exist) and wire the
-   per-model cross-table (which matchers retrieve each labelled pair, and the smallest k at which each
-   model is right).
+   `scripts/rq2_relabel_analysis.py`. The headline stays on the original labels. Not in the report (decision: not significant).
+3. **`rq2-profile`: done.** Results in [RQ2.md](RQ2.md), "Per-pair retrieval profile"; in the report.
 4. **Relative check on pairs** (not built): see [RQ2.md](RQ2.md), "Open design questions".
-5. **RQ1 extras:** a "realistic mix" damage tier at rates measured on the labelled real matches; redo
+5. **RQ1 extras (future work in the report):** a damage tier at rates measured on the labelled real
+   matches (m1-m3 use chosen rates); redo
    the name-search study on the labelled matches and on purified name-independent sets (also require a
    matching birth place or spouse birth year).
 6. Optional RQ1 follow-ups: read `failures.md` after the rerun; run the m tiers at depths 2 and 3;

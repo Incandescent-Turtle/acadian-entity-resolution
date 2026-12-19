@@ -300,6 +300,24 @@ The "family decided it" tick differed on 64 of the 175 pairs (31 controls, 33 di
 directions. It is a judgement that is hard to repeat, so the tick is not used to define any group
 (groups are by pair source) and should not be read as a reliable per-pair attribute.
 
+### Per-pair retrieval profile (both batches)
+
+`acadian-er rq2-profile --config configs/rq2_profile.yaml` (7.5 min, no model calls; outputs in
+`results/rq1_webtrees/rq2/`: `profile.csv`, `profile_summary.csv`, and `min_correct_k.csv` for
+gpt-4.1-mini and Llama). 188 true matches, top-3 rule: 177 found by a family-blind matcher, 1 only
+by a family-aware one, 10 by neither (9 not in the candidate list at all). Of 160 non-matches, 49 are
+found without family and 82 are not in the candidate list.
+
+Smallest k at which the verdict is right, true matches only (gpt-4.1-mini):
+
+| retrieval | k=0 | k=1 | never |
+|---|---|---|---|
+| family-blind finds it (177) | 169 | 7 | 1 |
+| not found without family (11) | 7 | 1 | 3 |
+
+Llama on the same matches: among the 177, 176 right at k=0 and 1 at k=2; among the 11, 9 at k=0,
+1 at k=2 and 1 never. Verification mostly does not need the family even where retrieval does.
+
 ## Prompt
 
 One prompt for every model and every k; only the facts differ, with one fixed fact order and
