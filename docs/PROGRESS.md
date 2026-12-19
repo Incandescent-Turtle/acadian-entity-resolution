@@ -20,13 +20,11 @@ Status and to-do only. Designs and results: [RQ1.md](RQ1.md), [RQ2.md](RQ2.md); 
    Left: delete the remaining remote notebooks and datasets (rq2-jellyfish-run, rq2-b2-llama-run;
    datasets rq2-prompts-jellyfish, rq2-batch2-prompts) once nothing needs their outputs; update the
    report's faithfulness paragraph (`report/RQ2.tex`) to the rescored numbers.
-2. **Blind label re-review (sensitivity check, in progress).** `scripts/rq2_relabel_set.py` built 175
-   pairs: the 93 decided pairs where gpt-4.1-mini or Llama disagreed with the label, plus 82 controls
-   with the same batch and label mix, shuffled under fresh ids, no earlier label or model output shown
-   (`configs/rq2_relabel.yaml`; answers in `data/rq2/relabel_pairs.jsonl`, key in
-   `data/rq2/relabel_key.jsonl`). Then: changed-label rate in disputed vs control pairs, and each
-   model's F1 on original vs re-reviewed labels, as a sensitivity table in RQ2.md. The headline stays
-   on the original labels.
+2. **Blind label re-review (done, not committed).** 175 pairs re-labelled; 4 labels changed (2 of 93
+   disputed, 2 of 82 controls), no F1 moved by more than 0.003. Results and the unreliable
+   family-decided tick are in [RQ2.md](RQ2.md), "Label re-review"; script
+   `scripts/rq2_relabel_analysis.py`. The headline stays on the original labels. Left: mention it in
+   the report's threats to validity.
 3. **`rq2-profile`:** the stage is built and tested; run it (the RQ1 checkpoints exist) and wire the
    per-model cross-table (which matchers retrieve each labelled pair, and the smallest k at which each
    model is right).

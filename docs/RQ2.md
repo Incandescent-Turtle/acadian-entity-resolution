@@ -272,6 +272,31 @@ blind (all pairs marked unsure so every pair ran), and 454 after a provider cred
 402) was fixed, with the same config and seeds. Since commit 749d582 such backend failures are
 stored with `backend_error` and asked again on resume.
 
+### Label re-review (sensitivity check)
+
+To check that model "errors" are not mostly label errors, 175 decided pairs were re-labelled blind
+(`scripts/rq2_relabel_set.py`, `configs/rq2_relabel.yaml`): the 93 where gpt-4.1-mini or Llama gave
+the other verdict at some k, plus 82 random controls with the same batch and label mix, shuffled
+under fresh ids with no earlier label or model output shown. `scripts/rq2_relabel_analysis.py`
+compares the answers with the original labels (the original files are not changed, and the headline
+stays on them).
+
+| group | pairs | label changed | rate |
+|---|---|---|---|
+| disputed by a model | 93 | 2 | 0.022 |
+| controls | 82 | 2 | 0.024 |
+
+The disputed pairs changed no more often than the controls, so the models' disagreements are not
+concentrated on mislabelled pairs. The four changes: two match to not_match (one disputed, one
+control), one not_match to match (control), one match to unsure (disputed, a likely same person with
+a JAN/JUN month error and a missing middle name). Substituting the re-reviewed labels moves no F1
+by more than 0.003 (headline: no change at any k for any model; pooled_main: gpt-4.1-mini k=0
+0.957 to 0.960, Llama -0.001 at each k). Per-model tables: `results/rq2_relabel/`.
+
+The "family decided it" tick differed on 64 of the 175 pairs (31 controls, 33 disputed), in both
+directions. It is a judgement that is hard to repeat, so the tick is not used to define any group
+(groups are by pair source) and should not be read as a reliable per-pair attribute.
+
 ## Prompt
 
 One prompt for every model and every k; only the facts differ, with one fixed fact order and
