@@ -15,12 +15,13 @@ Designs: `docs/RQ1.md`, `docs/RQ2.md`. Code map: `docs/ARCHITECTURE.md`. Status:
 
 ## Current state
 **Start from `docs/PROGRESS.md`** (done, in progress, next steps, open issues); designs are in
-`docs/RQ1.md` and `docs/RQ2.md`, decisions in `docs/decisions/` (latest: ADR 0015, graded name
-comparison). Real data is available offline: `../data/parquet/` is a Parquet export of the WebTrees
+`docs/RQ1.md` and `docs/RQ2.md`, decisions in `docs/decisions/` (latest: ADR 0018, RQ2 unsure run,
+replay and groups). Real data is available offline: `../data/parquet/` is a Parquet export of the WebTrees
 tables; `acadian-er snapshot` turns it into a `Personne` snapshot (`data/snapshots/webtrees/`,
 ~140k people); if the export is missing, make it from the SQL dump (README, "Getting the real data").
 Development and tests use the synthetic generator (`genealogie_acadienne.commun.synthetique`).
 The RQ1 rerun with the name-variant redesign finished on 2026-12-18 (tables in `docs/RQ1.md`); the benchmark is saturated, so a combined-damage tier is the next RQ1 step.
+RQ2: labelling is complete (190 pairs), the hosted run is finished, local and notebook runs are in progress (`docs/PROGRESS.md`).
 No hyperparameter tuning: defaults for every method.
 
 ## Commands
@@ -34,8 +35,9 @@ uv run acadian-er rq2-synthetic --config configs/dev_synthetic.yaml
 uv run acadian-er snapshot --config configs/rq1_webtrees.yaml   # Parquet export -> Personne snapshot (~45 s, 1.5 GB)
 ```
 GPU/Ollama/WSL2 setup (needs `sudo` in a real terminal for Ollama): README, "GPU and local LLM setup".
-Stages: `snapshot synth benchmark train evaluate report rq1 rq1-unblocked rq1-nameless rq2-candidates rq2-retag rq2 rq2-synthetic`
-(see "How to run" in `docs/RQ1.md` and `docs/RQ2.md`).
+Stages: `snapshot synth benchmark train evaluate report rq1 rq1-unblocked rq1-nameless rq2-candidates rq2-retag rq2 rq2-profile rq2-synthetic`
+(see "How to run" in `docs/RQ1.md` and `docs/RQ2.md`). Hosted RQ2 runs: `uv run --env-file .env acadian-er rq2 --config configs/rq2_openai_compat.yaml`.
+Notebook route: `scripts/rq2_export_prompts.py`, `remote/run_ollama.py`, `replay` configs.
 
 ## Rules
 - **Never commit data or `.env`.** `data/`, `results/`, `temp/`, checkpoints are gitignored.

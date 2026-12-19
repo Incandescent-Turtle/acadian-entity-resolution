@@ -16,7 +16,7 @@ The project asks the question twice.
 - **RQ2: verification.** Given a candidate pair, does an LLM decide match / not match /
   insufficient information better, and cite its evidence more faithfully, when it sees the family
   within k hops than when it sees the two records alone? About 190 real pairs from six sources
-  are hand-labelled. Design, models and analysis plan: [docs/RQ2.md](docs/RQ2.md).
+  are hand-labelled (labelling is complete; results so far in the doc). Design, models and analysis plan: [docs/RQ2.md](docs/RQ2.md).
 
 The data is a WebTrees database dump, which is not in this repository. The code depends on the
 library [`genealogie-acadienne`](https://github.com/Incandescent-Turtle/genealogie-acadienne)
@@ -143,7 +143,9 @@ First [get the real data](#getting-the-real-data). Then:
 acadian-er snapshot --config configs/rq1_webtrees.yaml        # tables -> data/snapshots/webtrees/
 acadian-er rq1 --config configs/rq1_webtrees.yaml             # RQ1: docs/RQ1.md, "How to run"
 acadian-er rq2-candidates --config configs/rq2_ollama.yaml    # RQ2: docs/RQ2.md, "How to run"
-acadian-er rq2 --config configs/rq2_ollama.yaml               # or configs/rq2_openai_compat.yaml
+acadian-er rq2 --config configs/rq2_ollama.yaml               # local model
+uv run --env-file .env acadian-er rq2 --config configs/rq2_openai_compat.yaml   # hosted (key in .env, never committed)
+# remote notebook: scripts/rq2_export_prompts.py, then a replay config (docs/RQ2.md)
 ```
 
 Every run is defined by its YAML config and `seed`, and writes `config.yaml` and `manifest.json`

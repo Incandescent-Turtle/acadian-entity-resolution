@@ -7,8 +7,7 @@ Designs live in [RQ1.md](RQ1.md) and [RQ2.md](RQ2.md), data facts in
 ## Start here (next session)
 
 Library `package-module` and project `main` are pushed; the project pins the library by commit.
-Nothing in this repo is committed since 2026-12-18 (docs, configs, `benchmark/` split, tests and two
-scripts are uncommitted; the user reviews and commits).
+Work done on 2026-12-18 is committed by the user after review; check `git status` for what is not.
 
 **RQ1 state.**
 - The full rerun finished on 2026-12-18 (`scripts/run_rq1_all.sh`, `results/logs/rq1_all.status`, no
@@ -34,12 +33,14 @@ scripts are uncommitted; the user reviews and commits).
 - The Hugging Face "unauthenticated requests" warning in the logs is harmless (the model hub is asked
   whether the cached sentence model is current); `HF_HUB_OFFLINE=1` silences it (RQ1.md).
 
-**RQ2 (a new agent plans it next).** Everything RQ2 needs is under "Done / RQ2 preparation" and
-"Next steps" below and in [RQ2.md](RQ2.md): 190 frozen candidate pairs, labelling page, prompts for
-k=0..3, backends, the analysis split agreed 2026-12-18 (headline k=2 vs k=0 on family-blind sources 1,
-2, 5). Waiting on: hand labelling, the per-pair retrieval profile (`rq2-profile`, needs the RQ1 tables,
-which exist now), the hosted privacy checklist before any OpenRouter call, and the long-prompt
-decision.
+**RQ2.** Labelling is complete (190 pairs: 55 match, 97 not_match, 38 unsure; counts per source in
+[RQ2.md](RQ2.md), "Labelling protocol"). The hosted run (gpt-4.1-mini, k=0..3, all 190 pairs, 760
+calls) is finished; its tables are in [RQ2.md](RQ2.md), "Results". The local Llama run (Ollama) is
+in progress, and Llama and Jellyfish-8B are also being run in remote GPU notebooks over the same
+exported prompts (570 each); their replies are scored with the replay configs as separate runs.
+Still to do for RQ2: score those runs, run the retrieval profile (`rq2-profile`; the RQ1
+checkpoints it needs now exist), and write the results up. The census finished (item 13); the
+pipeline on the whole database and the sample for a prevalence estimate are next (items 10, 14).
 
 **Decisions waiting for the user**
 - Two example names taken from real records were replaced by invented ones in tests and docs,
@@ -83,30 +84,41 @@ same-tree homonym check in the library.
 **RQ2 preparation** (see [RQ2.md](RQ2.md))
 - Six pair sources, 190 candidate pairs, every rule re-checked by an independent script against the
   snapshot (0 problems); the candidate file is frozen as the labelled set.
-- Labelling page, `rq2-retag`, prompts for k=0..3, backends (fake, Ollama, OpenAI-compatible), configs
-  for the three models, prompt lengths per k and hosted cost (about $1.30) measured.
+- Labelling page, `rq2-retag`, prompts for k=0..3, backends (fake, Ollama, OpenAI-compatible, replay),
+  configs for the models, prompt lengths per k and hosted cost (about $1.30) measured.
 - Analysis plan agreed (2026-12-18), including the scope of claims and the per-pair retrieval profile.
+- **Labelling finished** (190 pairs, 152 decided); the pair identifiers and labels, without names,
+  are committed in `pairs/`.
+- **Hosted run finished**: gpt-4.1-mini via OpenRouter, 760 calls, results in
+  `results/rq2_openai_compat/rq2/` (not committed; tables in RQ2.md).
+- RQ2 code added 2026-12-18 (ADR [0018](decisions/0018-rq2-unsure-run-replay-and-groups.md)):
+  per-group, source, name-relation and family-decided tables; paired k=2 minus k=0 bootstrap over
+  pairs; smallest correct k per pair; `overflow` status; exploratory unsure tables; `rq2.resume`;
+  the notebook route (`scripts/rq2_export_prompts.py`, `remote/run_ollama.py`, `replay` backend).
+- **Pair census finished** (item 13; `results/pair_census/`).
 
 ## In progress
 
-- **Hand labelling** of the 190 pairs (`labeller/`).
+- **RQ2 local Llama run** (Ollama): k=0 and 2 on the 152 decided pairs first, then the unsure pairs
+  and k=1 added with `rq2.resume`.
+- **RQ2 notebook runs**: Llama (`rq2_llama_kaggle`) and Jellyfish-8B (`rq2_ollama_jellyfish`) over
+  the 570 exported prompts each (190 pairs, k=0, 1, 2), replayed afterwards through the normal scoring.
 - **RQ1 combined-damage run (depth 1, no retraining)**, launched 2026-12-18 12:35 in the background; see "Start here".
 
 ## Next steps, in order
 
 1. ~~Build the no-blocking mode and the name-removed tier~~ (done, see "Start here").
-2. Finish labelling. Review the `variant: x = y` notes and add accepted variants to the library
+2. ~~Finish labelling~~ (done). Review the `variant: x = y` notes and add accepted variants to the library
    table (user-approved).
 3. ~~RQ1 rerun and tables~~ (done 2026-12-18). Next for RQ1: read the m1..m3 results (running), harden
    the ladder if still saturated, read `failures.md`, add a cross-tree filter for the nameless
    suggestions.
-4. RQ2 runs: `rq2-synthetic` with each backend to test the prompt (never report those numbers), then
-   `rq2` on the labelled pairs. Decide the long-prompt handling (7 pairs exceed about 7,000 tokens at
-   k=2: larger `num_ctx` for Llama, skip or truncate for Jellyfish and report it). Build the small
-   export/import step for the Kaggle notebook plan; fix the Jellyfish GGUF (RQ2.md, "Conditions and
-   models"). Remind the user of the hosted privacy checklist before the first hosted call.
+4. RQ2 runs: the hosted run is done; finish the local and notebook runs, score the notebook replies
+   with the replay configs, and copy their tables into RQ2.md "Results" (say which run produced which
+   number; where the local and notebook runs of the same model overlap, compare them as a
+   cross-check). Prompts that fill the context window are stored as `overflow` and counted, not scored.
 5. **Per-pair retrieval profile** (`acadian-er rq2-profile`, built and tested; run after the RQ1
-   rerun; a stage that writes the cross-table per model is still to wire): for each labelled pair, which family-blind and
+   rerun, whose checkpoints exist; a stage that writes the cross-table per model is still to wire): for each labelled pair, which family-blind and
    family-aware matchers retrieve it and at what rank, plus the smallest k at which each model's
    verdict is correct; the report states this explicitly and notes that the RQ2 results describe a
    purposive sample, not LLM verification in general (RQ2.md, "Analysis plan").
@@ -114,7 +126,7 @@ same-tree homonym check in the library.
    matches; (b) redo the name-search study on the labelled matches and on purified name-independent
    sets (also require a matching birth place or spouse birth year).
 7. Report: fill the remaining sections (`../report/REPORT_NOTES.md`); mention in the ethics part that
-   real names leave the machine for the hosted model and the Kaggle notebook.
+   real names leave the machine for the hosted model and the notebook route (RQ2.md, threats to validity).
 8. Optional, if time allows: one extra RQ2 condition "k=2 + sources", each citation as a short fact
    (`[S3] cites "<title>", p. 112, baptism`), same pairs, hosted model only. Sources and notes
    (343k citations, 114k notes in kept trees) are otherwise left out of RQ1 and RQ2 as future work:
@@ -216,8 +228,11 @@ same-tree homonym check in the library.
 - **Depth-3 run:** `results/rq1_webtrees_depth3` holds partial outputs from a run that was stopped;
   they are not usable.
 - **Name-search sets** are noisy; see the caveat in RQ1.md.
-- **Jellyfish GGUF:** the RichardErkhov community GGUF produced unusable output; the
-  `mradermacher/Jellyfish-8B-GGUF` file is untested (check its metadata first; RQ2.md).
+- **Jellyfish GGUF:** the RichardErkhov community GGUF produced unusable output; the notebook run
+  uses the `mradermacher/Jellyfish-8B-GGUF` file, so the local config for it stays untested until
+  that run's replies are scored (RQ2.md).
+- **Hosted run covers one model** and the headline group has only 23 matches, so its intervals are
+  wide; the other models' results are pending.
 
 ## Resolved
 
