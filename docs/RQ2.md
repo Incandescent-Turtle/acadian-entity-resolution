@@ -119,17 +119,32 @@ convert the official safetensors (16 GB) with llama.cpp. `ollama pull hf.co/…`
 
 ### Running a model on a remote GPU notebook (any hosted notebook service)
 
-Export the exact prompts, run them in the notebook, copy the replies back, and score them locally:
+Export the exact prompts, run them in sharded notebooks, merge the replies, and score them locally.
+`scripts/remote_runs.py` does the bookkeeping (run folder `data/rq2/remote/runs/<run>/`, gitignored).
+It never pushes anything: `plan` and `resume` print the `kaggle` commands for you to run.
 
 ```bash
 uv run python scripts/rq2_export_prompts.py --config configs/rq2_ollama_jellyfish_replay.yaml   # -> data/rq2/remote/prompts.jsonl
-# in the notebook: upload prompts.jsonl, remote/run_ollama.py and the Modelfile, then
-python run_ollama.py --prompts prompts.jsonl --out replies.jsonl --model-tag jellyfish-8b \
-    --hf-repo mradermacher/Jellyfish-8B-GGUF --hf-file Jellyfish-8B.Q4_K_M.gguf \
-    --modelfile Jellyfish-8B.Modelfile --install-ollama
-# copy replies.jsonl to data/rq2/remote/jellyfish_replies.jsonl, then
+uv run python scripts/remote_runs.py plan --prompts data/rq2/remote/prompts.jsonl --shards 3 --name jf-run \
+    --model-tag jellyfish-8b --hf-repo mradermacher/Jellyfish-8B-GGUF --hf-file Jellyfish-8B.Q4_K_M.gguf \
+    --modelfile data/rq2/remote/Jellyfish-8B.Modelfile [--done earlier_replies.jsonl ...]
+# run the printed `kaggle datasets create ...` and `kaggle kernels push ...` commands (needs your Kaggle login)
+uv run python scripts/remote_runs.py status jf-run          # kernel status, last known progress, prompts left
+nohup uv run python scripts/remote_runs.py watch jf-run --every 600 > watch.log 2>&1 &   # fetch finished shards
+uv run python scripts/remote_runs.py fetch jf-run           # one-off fetch (each fetch goes to its own v<N> folder)
+uv run python scripts/remote_runs.py merge jf-run --out data/rq2/remote/jellyfish_replies.jsonl
+uv run python scripts/remote_runs.py resume jf-run          # next round for missing/errored prompts; prints push commands
 acadian-er rq2 --config configs/rq2_ollama_jellyfish_replay.yaml
 ```
+
+Layout of a run folder: `manifest.json` (settings, shards with their prompt keys, rounds), `dataset/`
+(prompts, `run_ollama.py`, Modelfile, `seed/` earlier replies), `kernels/<slug>/` (generated
+`kernel-metadata.json` and `script.py`), `fetched/<slug>/v<N>/` (downloaded outputs). The notebook
+stops by itself after `--max-minutes` and keeps its output; a cancelled notebook may still lose its output,
+so keep the time budget below the session limit. `merge` keeps one record per (pair, k, prompt hash),
+prefers a non-error record, and prints the share of `length`/`invalid` replies (garbage). `resume`
+retries missing or errored prompts for at most `--max-error-rounds` rounds. The Kaggle owner is read
+at runtime (`KAGGLE_USERNAME` or `kaggle config view`).
 
 The runner sends the same request as `OllamaBackend` and can be re-run to resume. The `replay`
 backend looks each reply up by the hash of the prompt and goes through the normal scoring; a
@@ -157,8 +172,8 @@ the batch-1 run's own tables.
 | Llama-3.1-8B, notebook | 0–2 | batch 2 | `rq2_b2_llama_kaggle` | `rq2_batch2_llama_replay.yaml` | complete (`num_ctx` 16384) |
 | Llama-3.1-8B, notebook | 0–2 | pooled | `rq2_pooled_llama_kaggle` | `rq2_pooled_llama_replay.yaml` | complete |
 | Llama-3.1-8B, local | 0–2 | batch 1 | `rq2_ollama` | `rq2_ollama.yaml` | stopped, cross-check only, not scored |
-| Jellyfish-8B, notebook | 0–2 | batch 1 | `rq2_jellyfish_kaggle` | `rq2_ollama_jellyfish_replay.yaml` | not scored yet ([PROGRESS.md](PROGRESS.md)) |
-| Jellyfish-8B, notebook | 0–2 | batch 2, pooled | not run | `rq2_batch2_jellyfish_replay.yaml`, `rq2_pooled_jellyfish_replay.yaml` | not run |
+| Jellyfish-8B, notebook | 0–2 | batch 1 | `rq2_jellyfish_kaggle` | `rq2_ollama_jellyfish_replay.yaml` | complete: 12 timeouts scored invalid, 8 long k=2 prompts overflow the 8k window |
+| Jellyfish-8B, notebook | 0–2 | batch 2, pooled | not run | `rq2_batch2_jellyfish_replay.yaml`, `rq2_pooled_jellyfish_replay.yaml` | not run (stopped, see below; no further runs) |
 
 Groups (fixed before any run, see Analysis plan): `headline` = batch-1 family-blind sources 1, 2, 5;
 `family_informed` = batch-1 sources 3, 4, 6; `batch2` = all batch-2 pairs (family-blind sources,
@@ -176,8 +191,12 @@ ADR 0019); `pooled_main` = headline + batch2. Unsure pairs are run but never sco
 | Llama-3.1-8B, notebook | family_informed | 69 (32) | 0.696 (0.533 / 1.000) | 0.713 (0.564 / 0.969) | 0.696 (0.533 / 1.000) | — |
 | Llama-3.1-8B, notebook | batch2 | 196 (133) † | 0.922 (0.872 / 0.977) | 0.931 (0.896 / 0.970) | 0.949 (0.910 / 0.992) | — |
 | Llama-3.1-8B, notebook | pooled_main | 279 (156) † | 0.897 (0.827 / 0.981) | 0.918 (0.869 / 0.974) | 0.914 (0.846 / 0.994) | — |
+| Jellyfish-8B, notebook | headline | 83 (23) ‡ | 0.759 (0.629 / 0.957) | 0.636 (0.488 / 0.913) | 0.560 (0.396 / 0.955) | — |
+| Jellyfish-8B, notebook | family_informed | 69 (32) ‡ | 0.681 (0.516 / 1.000) | 0.681 (0.516 / 1.000) | 0.585 (0.436 / 0.889) | — |
 
 † one prompt (p0329, k=2) overflows Llama's 16k window: counted in `n_overflow`, in no metric.
+‡ batch 1 only (run `rq2_jellyfish_kaggle`); 7 of these pairs' k=2 prompts overflow the 8k window
+(2 headline, 5 family_informed), and 12 replies timed out (no reply, scored invalid).
 
 **Paired k=2 minus k=0** (95% bootstrap CI over pairs, 2000 resamples):
 
@@ -199,17 +218,54 @@ ADR 0019); `pooled_main` = headline + batch2. Unsure pairs are run but never sco
 | Llama-3.1-8B, notebook | batch2 | accuracy_on_decided | 0.887 | 0.928 | +0.041 | -0.000 to 0.082 | 195 |
 | Llama-3.1-8B, notebook | pooled_main | f1 | 0.897 | 0.914 | +0.017 | -0.012 to 0.047 | 278 |
 | Llama-3.1-8B, notebook | pooled_main | accuracy_on_decided | 0.874 | 0.896 | +0.022 | -0.018 to 0.061 | 278 |
+| Jellyfish-8B, notebook | headline | f1 | 0.750 | 0.560 | -0.190 | -0.307 to -0.087 | 81 |
+| Jellyfish-8B, notebook | headline | accuracy_on_decided | 0.827 | 0.579 | -0.248 | -0.369 to -0.139 | 81 |
+| Jellyfish-8B, notebook | family_informed | f1 | 0.643 | 0.585 | -0.057 | -0.139 to 0.010 | 64 |
+| Jellyfish-8B, notebook | family_informed | accuracy_on_decided | 0.531 | 0.475 | -0.057 | -0.160 to 0.042 | 64 |
 
 The batch-2 paired rows for Llama use 195 pairs (the overflow pair has no k=2 row), so their k=0
-value differs slightly from the table above.
+value differs slightly from the table above; the same holds for the Jellyfish rows (pairs with an
+overflowing k=2 prompt are left out).
+
+**Citation faithfulness by k** (share of cited facts that exist in the context with the cited
+value / share of replies whose citations are all faithful):
+
+| model | group | k=0 | k=1 | k=2 | k=3 |
+|---|---|---|---|---|---|
+| gpt-4.1-mini, hosted | headline | 0.990 / 0.952 | 0.998 / 0.988 | 0.993 / 0.952 | 0.994 / 0.952 |
+| gpt-4.1-mini, hosted | pooled_main | 0.996 / 0.971 | 0.997 / 0.975 | 0.994 / 0.946 | 0.991 / 0.907 |
+| Llama-3.1-8B, notebook | headline | 0.991 / 0.952 | 0.960 / 0.880 | 0.984 / 0.940 | — |
+| Llama-3.1-8B, notebook | pooled_main | 0.985 / 0.925 | 0.966 / 0.907 | 0.984 / 0.942 | — |
+| Jellyfish-8B, notebook | headline | 0.040 / 0.145 | 0.093 / 0.096 | 0.292 / 0.259 | — |
+
+The parser reads citations written as `{"A.name": "value"}` (fact id as the key) since 2026-12-18;
+before, about a third of gpt-4.1-mini's replies (252 of 760 in batch 1, 251 of 800 in batch 2) wrote
+their citations this way and were counted as citing nothing. All runs were rescored from their stored
+replies (no new calls): no verdict changed, only the hosted faithfulness columns (for example headline
+k=0 citation faithfulness .962 before, .990 after). A resumed run now re-parses stored replies, so a
+parser change always reaches the tables.
 
 Reading: for the hosted model the gain from family comes at k=1 (spouses and parents) and k=2..3 add
 nothing; on batch 2 alone the k=2 minus k=0 interval touches zero, on the pooled main group it is
 small but above zero. Llama finds nearly every match (recall near 1) but says match too readily
-(lower precision), and its k effect is not distinguishable from zero. The full tables (every metric,
+(lower precision), and its k effect is not distinguishable from zero. Jellyfish-8B gets worse with
+family context: at k=0 it is close to Llama (headline F1 .759), but with more context it says match
+more often (precision .629 at k=0, .396 at k=2; paired k=2 minus k=0 F1 −0.190, interval below zero). The full tables (every metric,
 sources, name relation, family_decisive, unsure pairs) are in each run's `report.md`. Scope of
 claims: these pairs are a purposive sample (see Analysis plan), so the numbers describe them and are
 not an estimate of LLM verification in general.
+
+**Jellyfish-8B failure.** Its verdicts can be scored, but its citations mostly cannot: of the
+3,564 cited items in its batch-1 replies, 2,166 are placeholders such as `{"id": [false]}` with no
+value, 1,021 quote a real fact under a number instead of a fact id (741 of them the fact's line
+position, counted from 0), and 135 use a proper fact id. Per reply, 148 of 570 cite at least one real
+fact (by id, or by number with its value), 326 hold only placeholders and 96 cite nothing. The
+scoring stays strict (the prompt asks for fact ids), so its faithfulness is near zero; the
+line-number citations are a format failure on top of a mostly empty evidence list. It also sometimes
+generates without stopping (the longest batch-1 reply is 8,797 characters, median 291), which made
+its batch-1 run take about 4.5 hours with 12 timeouts. The batch-2 runs were stopped for that reason
+and not repeated: Jellyfish is reported on batch 1 only. The remote runner now caps the output length
+and checks each reply for runaway or empty output (see "Running a model on a remote GPU notebook").
 
 Batch-2 hosted replies were collected in two sittings: 346 in a pre-run while labelling was still
 blind (all pairs marked unsure so every pair ran), and 454 after a provider credit outage (HTTP

@@ -1,0 +1,15 @@
+# RQ2 blind re-review of labels (sensitivity check; docs/RQ2.md). Built by scripts/rq2_relabel_set.py:
+# the pairs the models disputed plus as many random controls, shuffled under fresh ids, with no earlier
+# label and no model output shown. Answers go to their own file; the original labels are not changed.
+#   uv run python labeller/serve.py --config configs/rq2_relabel.yaml
+name: rq2_relabel
+seed: 0
+results_dir: results
+
+data:
+  source: snapshot
+  snapshot_dir: data/snapshots/webtrees
+
+rq2:
+  candidates_out: data/rq2/relabel_candidates.jsonl
+  labels_path: data/rq2/relabel_pairs.jsonl
