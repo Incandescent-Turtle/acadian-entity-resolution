@@ -99,10 +99,6 @@ def make_ranker(method: str, cfg: Config, people: list, needed: list[Cle],
     index = indexer(people)
     if method in ("criteria_own", "criteria_family", "criteria_family_variants"):
         return CriteriaRanker(index, method.removeprefix("criteria_"))
-    if method == "exact_name":                   # old name of criteria_family (old outputs only)
-        ranker = CriteriaRanker(index, "family")
-        ranker.name = "exact_name"
-        return ranker
     if method in PHONETIC_ENCODERS:
         return PhoneticRanker(method, index)
     if method == "tfidf":

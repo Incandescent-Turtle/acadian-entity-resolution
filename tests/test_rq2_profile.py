@@ -31,9 +31,9 @@ def pairs_and_people(cfg):
 
 def test_groups():
     assert {m: matcher_group(m) for m in
-            ["exact_name", "criteria_own", "tfidf_variants", "sentence_transformer", "rgcn_k0",
+            ["criteria_own", "tfidf_variants", "sentence_transformer", "rgcn_k0",
              "criteria_family_variants", "tfidf_family", "rgcn_k1", "rgcn_k3"]} == {
-        "exact_name": FAMILY_BLIND, "criteria_own": FAMILY_BLIND, "tfidf_variants": FAMILY_BLIND,
+        "criteria_own": FAMILY_BLIND, "tfidf_variants": FAMILY_BLIND,
         "sentence_transformer": FAMILY_BLIND, "rgcn_k0": FAMILY_BLIND,
         "criteria_family_variants": FAMILY_AWARE, "tfidf_family": FAMILY_AWARE,
         "rgcn_k1": FAMILY_AWARE, "rgcn_k3": FAMILY_AWARE}

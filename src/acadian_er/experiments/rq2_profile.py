@@ -46,9 +46,7 @@ DIRECTIONS = (("a_to_b", 0), ("b_to_a", 1))
 
 
 def matcher_group(method: str) -> str:
-    """family_aware when family enters the score; everything else is family_blind.
-    (`exact_name` is listed as blind, as in the RQ2 design, although old outputs used the
-    family comparison under that name.)"""
+    """family_aware when family enters the score; everything else is family_blind."""
     if method.startswith("rgcn_k"):
         return FAMILY_AWARE if int(method.removeprefix("rgcn_k")) >= 1 else FAMILY_BLIND
     return FAMILY_AWARE if "family" in method else FAMILY_BLIND

@@ -115,7 +115,7 @@ class TextEmbeddingConfig:
 
 
 RQ1_METHODS = frozenset({
-    "criteria_own", "criteria_family", "criteria_family_variants", "exact_name",
+    "criteria_own", "criteria_family", "criteria_family_variants",
     "soundex", "daitch_mokotoff", "fonem", "double_metaphone",
     "tfidf", "tfidf_family", "tfidf_variants", "tfidf_family_variants",
     "sentence_transformer", "sentence_transformer_variants"})
