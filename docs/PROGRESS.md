@@ -2,7 +2,7 @@
 
 The single home for status: what is done, what is running, what comes next, and what is open.
 Designs live in [RQ1.md](RQ1.md) and [RQ2.md](RQ2.md), data facts in
-[DATASET_NOTES.md](DATASET_NOTES.md), choices in [decisions/](decisions/). Last updated 2026-12-18 (second session).
+[DATASET_NOTES.md](DATASET_NOTES.md), choices in [decisions/](decisions/). Last updated 2026-12-18 (late evening).
 
 ## Start here (next session)
 
@@ -30,13 +30,40 @@ Work done on 2026-12-18 is committed by the user after review; check `git status
 - The Hugging Face "unauthenticated requests" warning in the logs is harmless (the model hub is asked
   whether the cached sentence model is current); `HF_HUB_OFFLINE=1` silences it (RQ1.md).
 
-**RQ2.** Labelling is complete (190 pairs: 55 match, 97 not_match, 38 unsure; counts per source in
-[RQ2.md](RQ2.md), "Labelling protocol"). The hosted run (gpt-4.1-mini, k=0..3, all 190 pairs, 760
-calls) is finished; its tables are in [RQ2.md](RQ2.md), "Results". The local Llama run (Ollama) is
-in progress, and Llama and Jellyfish-8B are also being run in remote GPU notebooks over the same
-exported prompts (570 each); their replies are scored with the replay configs as separate runs.
-Still to do for RQ2: score those runs, run the retrieval profile (`rq2-profile`; the RQ1
-checkpoints it needs now exist), and write the results up. The census finished (item 13); the
+**RQ2.** Both batches are labelled: batch 1, 190 pairs (55 match, 97 not_match, 38 unsure); batch 2
+(ADR [0019](decisions/0019-rq2-batch-2.md)), 200 pairs (133 match, 63 not_match, 4 unsure), released
+as identifiers and tags in `pairs/`. Scored and in [RQ2.md](RQ2.md), "Results": hosted gpt-4.1-mini
+(batch 1, batch 2, pooled) and Llama-3.1-8B from Kaggle notebooks (batch 1, batch 2, pooled). All
+finished reports are also bundled for the write-up in `../report/rq2_results_bundle_2026-12-18.md`
+(outside git). Still to do for RQ2: Jellyfish (below), the retrieval profile (`rq2-profile`), the
+optional hosted stability rerun, and the write-up.
+
+**Jellyfish-8B (running when this was written).** Batch 1 replies are downloaded
+(`data/rq2/remote/kaggle_out/rq2-jellyfish-run/`; 570, of which 12 are Ollama ReadTimeouts at 300 s
+and 8 long k=2 prompts overflow the 8k window). Batch 2 runs as two private Kaggle notebooks:
+`rq2-b2-jf-a` (batch-2 prompt lines 0-299) and `rq2-b2-jf-b` (lines 300-599 plus the 12 batch-1
+timeout prompts), timeout 900 s; kernel folders `data/rq2/remote/kaggle_b2_jf_{a,b}/`. When both are
+COMPLETE: `kaggle kernels output <user>/<kernel> -p data/rq2/remote/kaggle_out/<kernel>`; replace the
+12 timeout rows of the batch-1 replies by the shard-b replies with the same `prompt_sha1`; score batch
+1 with `data/rq2/remote/jellyfish_replay_retag.yaml` (run `rq2_jellyfish_kaggle`), then batch 2 and
+pooled with copies of the Llama replay configs (below) pointed at the Jellyfish replies, `num_ctx`
+8192. Then delete the Kaggle kernels (rq2-jellyfish-run, rq2-b2-llama-run, rq2-b2-jf-a, rq2-b2-jf-b)
+and datasets (rq2-prompts-jellyfish, rq2-batch2-prompts). The old `kaggle_autopilot.sh` waits on a
+kernel that was deleted and can be killed.
+
+**Configs that produced the RQ2 numbers but are not in git** (they sit in `data/rq2/remote/`, which is
+ignored; the organisation step should move them into `configs/` with clear names):
+- batch-1 hosted rescore with retagged name tags: `hosted_retag.yaml` (run `rq2_openai_compat`);
+- batch-1 Llama replay with retagged tags: `llama_replay_retag.yaml` (run `rq2_llama_kaggle`);
+- batch-2 hosted scoring: `configs/rq2_batch2.yaml` plus `rq2.resume: true` (run `rq2_batch2`;
+  without resume it would call the API again); the pre-run used `b2_hosted_prerun.yaml`;
+- hosted pooled: `configs/rq2_pooled.yaml` with `labels_path` set to
+  `data/rq2/labelled_pairs.retagged.jsonl`, after concatenating both runs' `responses.jsonl` into
+  `results/rq2_pooled/rq2/` (run `rq2_pooled`);
+- batch-2 Llama: `b2_llama_replay.yaml` over `b2_llama_replies.jsonl` (run `rq2_b2_llama_kaggle`);
+- pooled Llama: `pooled_llama_replay.yaml` over `pooled_llama_replies.jsonl` (both batches'
+  replies concatenated; run `rq2_pooled_llama_kaggle`);
+- batch-1 Jellyfish: `jellyfish_replay_retag.yaml` (run `rq2_jellyfish_kaggle`, not yet run). The census finished (item 13); the
 pipeline on the whole database and the sample for a prevalence estimate are next (items 10, 14).
 
 **Decisions waiting for the user**
@@ -96,19 +123,9 @@ same-tree homonym check in the library.
 
 ## In progress
 
-- **RQ2 local Llama run** (Ollama): k=0 and 2 on the 152 decided pairs first, then the unsure pairs
-  and k=1 added with `rq2.resume`.
-- **RQ2 batch 2** (ADR [0019](decisions/0019-rq2-batch-2.md)): 200 more family-blind pairs (sources
-  A, B, C, ids p0191-p0390), rules fixed and committed before labelling; candidates built and checked;
-  blind labelling in progress. Model replies are being collected before the labels are final (the
-  prompts do not depend on labels; nothing is scored until labelling ends): hosted gpt-4.1-mini at
-  k=0..3, Llama and Jellyfish in notebooks at k=0..2 (Llama at `num_ctx` 16384). Then: batch 2 alone,
-  and pooled with `configs/rq2_pooled.yaml`.
-- **Llama notebook run (batch 1) finished and scored** (`rq2_llama_kaggle`); its 8 longest k=2 prompts
-  were silently truncated at `num_ctx` 8192 and rerun at 16384 (ADR 0018 addendum). Tables still to
-  copy into RQ2.md "Results".
-- **RQ2 notebook runs**: Llama (`rq2_llama_kaggle`) and Jellyfish-8B (`rq2_ollama_jellyfish`) over
-  the 570 exported prompts each (190 pairs, k=0, 1, 2), replayed afterwards through the normal scoring.
+- **Jellyfish-8B notebook runs**: see "Start here" for the exact state and steps.
+- **RQ2 local Llama run** (Ollama, `rq2_ollama`): stopped at 163 replies (k=0 and 2); only a
+  cross-check of the notebook run, not needed for the results.
 
 ## Next steps, in order
 
@@ -117,8 +134,8 @@ same-tree homonym check in the library.
    table (user-approved).
 3. ~~RQ1 rerun and tables~~ (done 2026-12-18, including m1..m3). Optional for RQ1: read `failures.md`,
    add a cross-tree filter for the nameless suggestions.
-4. RQ2 runs: the hosted run is done; finish the local and notebook runs, score the notebook replies
-   with the replay configs, and copy their tables into RQ2.md "Results" (say which run produced which
+4. RQ2 runs: hosted and Llama are done for both batches and pooled (RQ2.md "Results"); finish
+   Jellyfish (see "Start here") and add its tables (say which run produced which
    number; where the local and notebook runs of the same model overlap, compare them as a
    cross-check). Prompts that fill the context window are stored as `overflow` and counted, not scored.
 5. **Per-pair retrieval profile** (`acadian-er rq2-profile`, built and tested; run after the RQ1

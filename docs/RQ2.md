@@ -134,41 +134,78 @@ settings turn off training on prompts and turn on the data-safety setting (the h
 
 ## Results
 
-Status of the runs (numbers appear only for finished runs; every number below is copied from the
-run's `summary_by_group.csv` and `paired_k_comparison.csv`, run `rq2_openai_compat`):
+Status of the runs (2026-12-18, evening). Every number below is copied by script from the pooled
+runs' `summary_by_group.csv` and `paired_k_comparison.csv`; the batch-1 rows of a pooled run equal
+the batch-1 run's own tables.
 
-| Model / route | k | Pairs | Status |
-|---|---|---|---|
-| gpt-4.1-mini, hosted | 0, 1, 2, 3 | 190 (152 decided + 38 unsure) | complete |
-| Llama-3.1-8B-Instruct, local | 0, 2, then 1 | 152 decided, then unsure | in progress, results pending |
-| Llama-3.1-8B-Instruct, notebook (`rq2_llama_kaggle`) | 0, 1, 2 | 190 | in progress, results pending |
-| Jellyfish-8B, notebook (`rq2_ollama_jellyfish`) | 0, 1, 2 | 190 | in progress, results pending |
+| Model / route | k | Pairs | Run (results/…) | Status |
+|---|---|---|---|---|
+| gpt-4.1-mini, hosted | 0–3 | batch 1 (190) | `rq2_openai_compat` | complete (retagged name tags) |
+| gpt-4.1-mini, hosted | 0–3 | batch 2 (200) | `rq2_batch2` | complete |
+| gpt-4.1-mini, hosted | 0–3 | pooled | `rq2_pooled` | complete (replies reused, 0 calls) |
+| Llama-3.1-8B, notebook | 0–2 | batch 1 | `rq2_llama_kaggle` | complete (8 long k=2 prompts rerun at 16k) |
+| Llama-3.1-8B, notebook | 0–2 | batch 2 | `rq2_b2_llama_kaggle` | complete (`num_ctx` 16384) |
+| Llama-3.1-8B, notebook | 0–2 | pooled | `rq2_pooled_llama_kaggle` | complete |
+| Llama-3.1-8B, local | 0–2 | batch 1 | `rq2_ollama` | stopped at 163 replies (k=0, 2), not scored; cross-check only |
+| Jellyfish-8B, notebook | 0–2 | batch 1 | `rq2_jellyfish_kaggle` | replies in; 12 Ollama timeouts being rerun; not scored |
+| Jellyfish-8B, notebook | 0–2 | batch 2 | — | running on Kaggle in two shards |
 
-**Hosted gpt-4.1-mini, headline group** (sources 1, 2, 5; 83 decided pairs, 23 matches; no overflow):
+Groups (fixed before any run, see Analysis plan): `headline` = batch-1 family-blind sources 1, 2, 5;
+`family_informed` = batch-1 sources 3, 4, 6; `batch2` = all batch-2 pairs (family-blind sources,
+ADR 0019); `pooled_main` = headline + batch2. Unsure pairs are run but never scored. Batch-2 labels:
+133 match, 63 not_match, 4 unsure.
 
-| k | precision | recall | F1 | decided rate | accuracy on decided |
-|---|---|---|---|---|---|
-| 0 | 1.000 | 0.870 | 0.930 | 0.928 | 0.987 |
-| 1 | 1.000 | 0.957 | 0.978 | 1.000 | 0.988 |
-| 2 | 1.000 | 0.957 | 0.978 | 1.000 | 0.988 |
-| 3 | 1.000 | 0.957 | 0.978 | 1.000 | 0.988 |
+**F1 by group and k** (precision / recall in brackets; `n` = decided pairs, matches):
 
-**Paired k=2 minus k=0** (95% bootstrap CI over pairs, 2000 resamples, no incomplete pairs):
+| model | group | n (matches) | k=0 | k=1 | k=2 | k=3 |
+|---|---|---|---|---|---|---|
+| gpt-4.1-mini, hosted | headline | 83 (23) | 0.930 (1.000 / 0.870) | 0.978 (1.000 / 0.957) | 0.978 (1.000 / 0.957) | 0.978 (1.000 / 0.957) |
+| gpt-4.1-mini, hosted | family_informed | 69 (32) | 0.912 (0.861 / 0.969) | 0.984 (1.000 / 0.969) | 0.985 (0.970 / 1.000) | 0.985 (0.970 / 1.000) |
+| gpt-4.1-mini, hosted | batch2 | 196 (133) | 0.962 (0.984 / 0.940) | 0.981 (1.000 / 0.962) | 0.981 (1.000 / 0.962) | 0.969 (0.992 / 0.947) |
+| gpt-4.1-mini, hosted | pooled_main | 279 (156) | 0.957 (0.986 / 0.929) | 0.980 (1.000 / 0.962) | 0.980 (1.000 / 0.962) | 0.970 (0.993 / 0.949) |
+| Llama-3.1-8B, notebook | headline | 83 (23) | 0.780 (0.639 / 1.000) | 0.852 (0.742 / 1.000) | 0.754 (0.605 / 1.000) | — |
+| Llama-3.1-8B, notebook | family_informed | 69 (32) | 0.696 (0.533 / 1.000) | 0.713 (0.564 / 0.969) | 0.696 (0.533 / 1.000) | — |
+| Llama-3.1-8B, notebook | batch2 | 196 (133) † | 0.922 (0.872 / 0.977) | 0.931 (0.896 / 0.970) | 0.949 (0.910 / 0.992) | — |
+| Llama-3.1-8B, notebook | pooled_main | 279 (156) † | 0.897 (0.827 / 0.981) | 0.918 (0.869 / 0.974) | 0.914 (0.846 / 0.994) | — |
 
-| group | metric | difference | 95% CI |
-|---|---|---|---|
-| headline (83 pairs) | recall | 0.087 | 0.000 to 0.208 |
-| headline | F1 | 0.048 | 0.000 to 0.122 |
-| headline | accuracy on decided | 0.001 | -0.036 to 0.037 |
-| family-informed (69 pairs) | F1 | 0.073 | 0.001 to 0.156 |
-| family-informed | accuracy on decided | 0.103 | 0.014 to 0.203 |
-| all decided (152 pairs) | F1 | 0.063 | 0.014 to 0.123 |
+† one prompt (p0329, k=2) overflows Llama's 16k window: counted in `n_overflow`, in no metric.
 
-The full tables (every metric, sources, name relation, unsure pairs) are in
-`results/rq2_openai_compat/rq2/report.md`. The headline group has only 23 matches, so its
-intervals are wide; k=1 is as good as k=2 and k=3 adds nothing. The family-informed and pooled
-groups are secondary. Scope of claims: these pairs are a purposive sample (see Analysis plan), so
-the numbers describe them and are not an estimate of LLM verification in general.
+**Paired k=2 minus k=0** (95% bootstrap CI over pairs, 2000 resamples):
+
+| model | group | metric | k=0 | k=2 | difference | 95% CI | pairs |
+|---|---|---|---|---|---|---|---|
+| gpt-4.1-mini, hosted | headline | f1 | 0.930 | 0.978 | +0.048 | 0.000 to 0.122 | 83 |
+| gpt-4.1-mini, hosted | headline | accuracy_on_decided | 0.987 | 0.988 | +0.001 | -0.036 to 0.037 | 83 |
+| gpt-4.1-mini, hosted | family_informed | f1 | 0.912 | 0.985 | +0.073 | 0.001 to 0.156 | 69 |
+| gpt-4.1-mini, hosted | family_informed | accuracy_on_decided | 0.882 | 0.986 | +0.103 | 0.014 to 0.203 | 69 |
+| gpt-4.1-mini, hosted | batch2 | f1 | 0.962 | 0.981 | +0.019 | -0.001 to 0.043 | 196 |
+| gpt-4.1-mini, hosted | batch2 | accuracy_on_decided | 0.978 | 0.979 | +0.001 | -0.025 to 0.027 | 196 |
+| gpt-4.1-mini, hosted | pooled_main | f1 | 0.957 | 0.980 | +0.023 | 0.003 to 0.048 | 279 |
+| gpt-4.1-mini, hosted | pooled_main | accuracy_on_decided | 0.981 | 0.982 | +0.001 | -0.018 to 0.023 | 279 |
+| Llama-3.1-8B, notebook | headline | f1 | 0.780 | 0.754 | -0.026 | -0.124 to 0.063 | 83 |
+| Llama-3.1-8B, notebook | headline | accuracy_on_decided | 0.843 | 0.819 | -0.024 | -0.120 to 0.060 | 83 |
+| Llama-3.1-8B, notebook | family_informed | f1 | 0.696 | 0.696 | +0.000 | -0.045 to 0.047 | 69 |
+| Llama-3.1-8B, notebook | family_informed | accuracy_on_decided | 0.594 | 0.594 | +0.000 | -0.087 to 0.087 | 69 |
+| Llama-3.1-8B, notebook | batch2 | f1 | 0.921 | 0.949 | +0.028 | -0.000 to 0.056 | 195 |
+| Llama-3.1-8B, notebook | batch2 | accuracy_on_decided | 0.887 | 0.928 | +0.041 | -0.000 to 0.082 | 195 |
+| Llama-3.1-8B, notebook | pooled_main | f1 | 0.897 | 0.914 | +0.017 | -0.012 to 0.047 | 278 |
+| Llama-3.1-8B, notebook | pooled_main | accuracy_on_decided | 0.874 | 0.896 | +0.022 | -0.018 to 0.061 | 278 |
+
+The batch-2 paired rows for Llama use 195 pairs (the overflow pair has no k=2 row), so their k=0
+value differs slightly from the table above.
+
+Reading: for the hosted model the gain from family comes at k=1 (spouses and parents) and k=2..3 add
+nothing; on batch 2 alone the k=2 minus k=0 interval touches zero, on the pooled main group it is
+small but above zero. Llama finds nearly every match (recall near 1) but says match too readily
+(lower precision), and its k effect is not distinguishable from zero. The full tables (every metric,
+sources, name relation, family_decisive, unsure pairs) are in each run's `report.md`. Scope of
+claims: these pairs are a purposive sample (see Analysis plan), so the numbers describe them and are
+not an estimate of LLM verification in general.
+
+Batch-2 hosted replies were collected in two sittings: 346 in a pre-run while labelling was still
+blind (all pairs marked unsure so every pair ran), and 454 after an OpenRouter credit outage (HTTP
+402) was fixed, with the same config and seeds. Since commit 749d582 such backend failures are
+stored with `backend_error` and asked again on resume.
 
 ## Prompt
 
