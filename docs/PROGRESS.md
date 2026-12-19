@@ -12,17 +12,14 @@ Work done on 2026-12-18 is committed by the user after review; check `git status
 **RQ1 state.**
 - The full rerun finished on 2026-12-18 (`scripts/run_rq1_all.sh`, `results/logs/rq1_all.status`, no
   errors, about 3.5 hours). Tables in [RQ1.md](RQ1.md), "Results".
-- **The benchmark is saturated** (most tiers MRR near 1.0, no query missed by every method), so it
-  cannot show when family fails. Decision (ADR [0017](decisions/0017-combined-damage-tiers-and-checkpoint-reuse.md)):
+- **The single-damage tiers are saturated** (most tiers MRR near 1.0, no query missed by every method),
+  so they cannot show when family fails. Decision (ADR [0017](decisions/0017-combined-damage-tiers-and-checkpoint-reuse.md)):
   three combined-damage tiers `m1_mild`, `m2_moderate`, `m3_severe` damage the anchor and its relatives
-  together. Built, tested, in the three real configs.
-- **Running (launched 2026-12-18 12:35, in the background):** `scripts/run_rq1_reuse.sh
-  configs/rq1_webtrees.yaml` (depth 1; benchmark, evaluate, no-blocking search; no retraining).
-  Progress: `cat results/logs/rq1_reuse.status`; step logs `results/logs/reuse_rq1_webtrees_*.log`.
-  When it says ALL DONE, read `results/rq1_webtrees/rq1/report.md` (tiers m1..m3) and
-  `rq1_unblocked/report.md`, then replace the m-tier lines in RQ1.md "Results" and REPORT_NOTES.md.
-  If misses appear, run depths 2 and 3 the same way; if they stay saturated, make the ladder harsher
-  (`MIX_LEVELS` in `benchmark/mix.py`) and rerun.
+  together. They ran on 2026-12-18 (depth 1, no retraining; finished 13:07): at m3 no method is above
+  .781 MRR and queries are missed, so the ladder is no longer saturated at m2 and m3. Tables and the
+  paired comparison are in [RQ1.md](RQ1.md), "Combined damage".
+- Possible follow-ups, not done: read `failures.md`, run the m tiers at depths 2 and 3, harden the
+  ladder further (`MIX_LEVELS` in `benchmark/mix.py`).
 - Nameless-record suggestions (`rq1_unblocked/nameless_candidates.csv`): 87% of first suggestions are
   in the query's own tree and the methods disagree, so they are leads, not results (RQ1.md). To make
   them useful: restrict candidates to other trees, review a sample by hand.
@@ -103,16 +100,14 @@ same-tree homonym check in the library.
   and k=1 added with `rq2.resume`.
 - **RQ2 notebook runs**: Llama (`rq2_llama_kaggle`) and Jellyfish-8B (`rq2_ollama_jellyfish`) over
   the 570 exported prompts each (190 pairs, k=0, 1, 2), replayed afterwards through the normal scoring.
-- **RQ1 combined-damage run (depth 1, no retraining)**, launched 2026-12-18 12:35 in the background; see "Start here".
 
 ## Next steps, in order
 
 1. ~~Build the no-blocking mode and the name-removed tier~~ (done, see "Start here").
 2. ~~Finish labelling~~ (done). Review the `variant: x = y` notes and add accepted variants to the library
    table (user-approved).
-3. ~~RQ1 rerun and tables~~ (done 2026-12-18). Next for RQ1: read the m1..m3 results (running), harden
-   the ladder if still saturated, read `failures.md`, add a cross-tree filter for the nameless
-   suggestions.
+3. ~~RQ1 rerun and tables~~ (done 2026-12-18, including m1..m3). Optional for RQ1: read `failures.md`,
+   add a cross-tree filter for the nameless suggestions.
 4. RQ2 runs: the hosted run is done; finish the local and notebook runs, score the notebook replies
    with the replay configs, and copy their tables into RQ2.md "Results" (say which run produced which
    number; where the local and notebook runs of the same model overlap, compare them as a

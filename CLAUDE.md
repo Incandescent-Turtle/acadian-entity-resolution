@@ -20,7 +20,7 @@ replay and groups). Real data is available offline: `../data/parquet/` is a Parq
 tables; `acadian-er snapshot` turns it into a `Personne` snapshot (`data/snapshots/webtrees/`,
 ~140k people); if the export is missing, make it from the SQL dump (README, "Getting the real data").
 Development and tests use the synthetic generator (`genealogie_acadienne.commun.synthetique`).
-The RQ1 rerun with the name-variant redesign finished on 2026-12-18 (tables in `docs/RQ1.md`); the benchmark is saturated, so a combined-damage tier is the next RQ1 step.
+The RQ1 rerun with the name-variant redesign finished on 2026-12-18 (tables in `docs/RQ1.md`); the single-damage tiers are saturated, and the combined-damage tiers m1-m3 (ADR 0017) are run and in `docs/RQ1.md`.
 RQ2: labelling is complete (190 pairs), the hosted run is finished, local and notebook runs are in progress (`docs/PROGRESS.md`).
 No hyperparameter tuning: defaults for every method.
 

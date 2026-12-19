@@ -202,7 +202,7 @@ from `seed`).
 | Output (`results/<name>/rq1/`) | Content |
 | --- | --- |
 | `summary.csv`, `report.md` | Recall@5/@10, MRR, candidate recall, per method × tier |
-| `per_query.csv` | the target's rank for every method and query |
+| `per_query.csv` | the target's rank for every method and query (has real names in its `perturbation` text, so it is gitignored; a name-free copy is `pairs/rq1_per_query.csv`, written by `scripts/export_rq1_per_query.py`, see [pairs/README.md](../pairs/README.md)) |
 | `ci.csv`, `paired.csv` | bootstrap intervals and paired MRR differences |
 | `failures.md` | per tier, queries where k=2 ranks worse or better than k=0 and where every method has rank > 10, with perturbation string, list size and each method's rank (prints only `tree/xref`) |
 | `checkpoints/rgcn_k{k}.pt` (+ `.json`) | encoder and loss history |
@@ -213,67 +213,87 @@ from `seed`).
 Source: `results/rq1_webtrees/rq1/` (`summary.csv`, `ci.csv`, `paired.csv`, `report.md`), with depths 2
 and 3 in `results/rq1_webtrees_depth2/` and `_depth3/`. Snapshot of 140,045 people, project commit
 `6174107`, library commit `32c2006`, seed 0, all methods at their defaults, name-variant redesign
-included. 200 queries per tier, 1,200 in all; MRR (recall@5 and recall@10 are in `report.md`).
+included. 200 queries per tier in nine tiers (t0–t5 and the combined m1–m3, run on the same
+checkpoints, ADR [0017](decisions/0017-combined-damage-tiers-and-checkpoint-reuse.md)); the "all"
+column pools those nine tiers, 1,800 queries (`t6_name_removed` is scored only without blocking).
+MRR (recall@5 and recall@10 are in `report.md`).
 The runs before the redesign are archived in `results/backups/`.
 
-| method | t0 | t1 name | t2 dates | t3 parents | t4 relatives | t5 one line | all |
-|---|---|---|---|---|---|---|---|
-| old method, own facts (`criteria_own`) | .961 | .512 | .837 | .947 | .957 | .946 | .860 |
-| old method, with family (`criteria_family`) | .998 | .568 | .997 | .995 | .985 | .995 | .923 |
-| old method, with family and variants (`criteria_family_variants`) | .992 | .985 | .973 | .988 | .968 | .980 | .981 |
-| TF-IDF | .995 | .985 | .891 | .993 | .939 | .993 | .966 |
-| TF-IDF with family (`tfidf_family`) | 1.000 | .995 | 1.000 | 1.000 | .934 | 1.000 | .988 |
-| TF-IDF with family and variants | 1.000 | .995 | 1.000 | 1.000 | .931 | 1.000 | .988 |
-| sentence transformer | .998 | .966 | .907 | .995 | .908 | .995 | .961 |
-| R-GCN k=0 | .990 | .648 | .787 | .990 | .940 | .990 | .891 |
-| R-GCN k=1 | .998 | .661 | .833 | .992 | .923 | .988 | .899 |
-| R-GCN k=2 | .998 | .745 | .870 | .993 | .890 | .998 | .916 |
-| R-GCN k=3 | 1.000 | .765 | .871 | .998 | .858 | .998 | .915 |
+| method | t0 | t1 name | t2 dates | t3 parents | t4 relatives | t5 one line | m1 mild | m2 moderate | m3 severe | all |
+|---|---|---|---|---|---|---|---|---|---|---|
+| old method, own facts (`criteria_own`) | .961 | .512 | .837 | .947 | .957 | .946 | .666 | .420 | .415 | .740 |
+| old method, with family (`criteria_family`) | .998 | .568 | .997 | .995 | .985 | .995 | .806 | .596 | .530 | .830 |
+| old method, with family and variants (`criteria_family_variants`) | .992 | .985 | .973 | .988 | .968 | .980 | .980 | .900 | .781 | .950 |
+| TF-IDF | .995 | .985 | .891 | .993 | .939 | .993 | .933 | .778 | .729 | .915 |
+| TF-IDF with family (`tfidf_family`) | 1.000 | .995 | 1.000 | 1.000 | .934 | 1.000 | .995 | .945 | .776 | .961 |
+| TF-IDF with family and variants | 1.000 | .995 | 1.000 | 1.000 | .932 | 1.000 | .995 | .937 | .768 | .958 |
+| sentence transformer | .998 | .966 | .907 | .995 | .908 | .995 | .930 | .795 | .731 | .914 |
+| R-GCN k=0 | .990 | .648 | .787 | .990 | .940 | .990 | .707 | .500 | .487 | .782 |
+| R-GCN k=1 | .998 | .661 | .833 | .992 | .923 | .988 | .756 | .503 | .448 | .789 |
+| R-GCN k=2 | .998 | .745 | .870 | .993 | .890 | .998 | .785 | .513 | .422 | .802 |
+| R-GCN k=3 | 1.000 | .765 | .871 | .998 | .858 | .998 | .790 | .530 | .431 | .804 |
 
 Paired MRR differences, 95% bootstrap CI (* = excludes 0), clone depth 1:
 
-| a − b | t1 name | t2 dates | t4 relatives | all |
-|---|---|---|---|---|
-| R-GCN k1 − k0 | +.013 | +.046* | −.018 | +.008* |
-| R-GCN k2 − k0 | +.097* | +.084* | −.050* | +.025* |
-| R-GCN k2 − k1 | +.084* | +.038* | −.032* | +.017* |
-| old method family − own | +.056* | +.160* | +.028* | +.063* |
-| old method family and variants − family | +.417* | −.024* | −.017* | +.058* |
-| TF-IDF − TF-IDF with family | −.010* | −.109* | +.005 | −.022* |
-| TF-IDF − R-GCN k2 | +.240* | +.020 | +.048* | +.050* |
+| a − b | t1 name | t2 dates | t4 relatives | m1 | m2 | m3 | all |
+|---|---|---|---|---|---|---|---|
+| R-GCN k1 − k0 | +.013 | +.046* | −.018 | +.048* | +.003 | −.039* | +.007 |
+| R-GCN k2 − k0 | +.097* | +.084* | −.050* | +.077* | +.014 | −.065* | +.019* |
+| R-GCN k2 − k1 | +.084* | +.038* | −.032* | +.029* | +.011 | −.025 | +.013* |
+| old method family − own | +.056* | +.160* | +.028* | +.140* | +.176* | +.115* | +.090* |
+| old method family and variants − family | +.417* | −.024* | −.017* | +.174* | +.304* | +.250* | +.120* |
+| TF-IDF − TF-IDF with family | −.010* | −.109* | +.005 | −.062* | −.166* | −.047* | −.046* |
+| TF-IDF − R-GCN k2 | +.240* | +.020 | +.048* | +.148* | +.265* | +.307* | +.113* |
 
 **No-blocking run** (`rq1_unblocked/`; every clone is ranked against all 140,045 people, no
 name-based candidate list, and a seventh tier `t6_name_removed` blanks the surname and given names).
-MRR, all seven tiers (1,400 queries): TF-IDF with variants .961, TF-IDF with family and variants
-.975, sentence transformer with variants .874, R-GCN k=0 .760, k=1 .768, k=2 .785, k=3 .782. On
+MRR, all ten tiers (t0–t6 and m1–m3, 2,000 queries): TF-IDF with variants .894, TF-IDF with family
+and variants .905, sentence transformer with variants .812, R-GCN k=0 .691, k=1 .698, k=2 .711, k=3
+.711. On
 `t6_name_removed` alone: TF-IDF with variants .936, with family and variants 1.000, sentence
-transformer .439, every R-GCN at or below .02. Blocking misses the true duplicate for 201 of the
-1,400 queries (200 of them in t6, by construction). The R-GCN cannot find a record without a name
+transformer .439, every R-GCN at or below .02. Blocking misses the true duplicate for 204 of the
+2,000 queries (200 of them in t6, by construction). The R-GCN cannot find a record without a name
 because its features are mostly name keys; the text methods can, because relatives' names and dates
 are in the text.
 
 What the tables say:
 - Family helps the R-GCN on names and dates (k=2 − k=0: +.097 and +.084), but a damaged
   neighbourhood (t4) makes it worse (−.050; k=3 −.082 against k=0). Two hops beat one on t1, t2.
-  A third hop adds nothing measurable overall (k=3 .915, k=2 .916).
-- Family helps the old method on every tier (+.063 overall, +.160 on dates). Variant-aware name
-  comparison fixes its collapse on name noise (t1 .568 to .985) and is the best method in
-  recall@10 (.999 overall); it costs a little on the other tiers.
-- The text baselines remain best or tied overall. Relatives' names in the TF-IDF text close the
-  date gap (t2 .891 to 1.000) and are neutral when the neighbourhood is damaged (t4). The R-GCN
-  trails them on names by .24 MRR.
-- Clone depth does not change the conclusions: depth 2 and depth 3 agree with depth 1 within .025
-  MRR on every method and tier (largest: R-GCN k=2 on t4, .890 at depth 1 and .865 at depth 2).
+  A third hop adds nothing measurable overall (k=3 .804, k=2 .802; k2 − k3 on all tiers −.003, interval includes 0).
+- Family helps the old method on every tier (+.090 overall, +.160 on dates). Variant-aware name
+  comparison fixes its collapse on name noise (t1 .568 to .985) and reaches recall@10 .990
+  overall (TF-IDF with family .991); on t2 to t5 it is a little below the exact family version.
+- The text baselines remain best or tied overall (TF-IDF with family .961, old method with family
+  and variants .950, R-GCN k=3 .804). Relatives' names in the TF-IDF text close the date gap (t2
+  .891 to 1.000) and are neutral when the neighbourhood is damaged (t4). The R-GCN trails them on
+  names by .24 MRR.
+- Clone depth does not change the conclusions on t0 to t5: depth 2 and depth 3 agree with depth 1
+  within .025 MRR on every method and tier (the combined tiers were run at depth 1 only) (largest: R-GCN k=2 on t4, .890 at depth 1 and .865 at depth 2).
 
-**The benchmark is mostly saturated, and the misses are few.** On t0, t3 and t5 every method
-is at MRR .946 or above, and the best methods are at or near 1.0 on most tiers. Queries ranked
-below 10 (depth 1, of 1,200): R-GCN k=0 50, old method own facts 42, k=3 34, k=2 38, k=1 31,
-old method with family 27, TF-IDF 14, sentence transformer 14, TF-IDF with family 3, old method with
-family and variants 0. No query is missed by every method, so the cases where family
-cannot recover a duplicate are not visible here. Causes: each clone gets one mild damage at a time,
-the rest of the record and its copied relatives stay identical to the original, and the old
-candidate list keeps about 290 same-name people per query. The conclusion about when family
-helps rests on t1, t2, t4 and t6 only. See "Threats to validity" and PROGRESS (combined damage).
+**Single damages: the benchmark is saturated, and the misses are few.** On t0, t3 and t5 every
+method is at MRR .946 or above, and the best methods are at or near 1.0 on most tiers. Queries
+ranked below 10 (depth 1, t0 to t5, of 1,200; target in the list): R-GCN k=0 50, old method own
+facts 42, k=3 34, k=2 38, k=1 31, old method with family 27, TF-IDF 14, sentence transformer 14,
+TF-IDF with family 3, old method with family and variants 0. No query is missed by every method.
+Causes: each clone gets one mild damage at a time, the rest of the record and its copied relatives
+stay identical to the original, and the old candidate list keeps about 290 same-name people per
+query.
+
+**Combined damage (m1 to m3; ADR 0017).** The three tiers separate the methods where the single
+damages did not. With blocking, MRR falls from m1 to m3 for every method: TF-IDF with family .995,
+.945, .776; old method with family and variants .980, .900, .781; R-GCN k=2 .785, .513, .422. At m3
+no method is above .781. The R-GCN's gain from family is +.077 (k2 − k0) at m1, +.014 at m2 (the
+interval includes 0) and −.065 at m3; the family text methods keep a lead over TF-IDF without
+family at m1 and m2 (−.062 and −.166 for TF-IDF − TF-IDF with family) and a smaller one at m3
+(−.047). Queries ranked below 10 over the 600 m queries (target in the list): R-GCN k=0 134, old
+method own facts 132, k=3 123, k=1 119, k=2 115, old method with family 79, TF-IDF 34, sentence
+transformer 26, old method with family and variants 14, TF-IDF with family 10; one m3 query is below
+10 for all thirteen methods, and one target per m tier is absent from the candidate list. Without
+blocking the family text methods lose more than the plain ones at m3 (MRR .448 for TF-IDF with
+family and variants against .629 for TF-IDF with variants, .762 and .716 with blocking). So the
+benchmark is no longer saturated at m2 and m3, and the conclusion about when family helps now also
+rests on m1 to m3 as well as t1, t2, t4 and t6. The m levels are a sensitivity ladder, not measured
+rates (see the tier table).
 
 Failure cases per tier are in `failures.md` (gitignored), not yet re-read after the rerun.
 
@@ -376,12 +396,11 @@ rerun, on the labelled RQ2 matches and on purified sets):
   Real duplicates differ in ways we do not model (different sources, transcription errors,
   conflicting facts, partial merges). The tiers are stress tests, not a sample of real variation.
   RQ2 on real labelled pairs partly addresses this.
-- **One damage at a time, and mild.** Each tier applies one kind of damage, modelled on patterns
-  seen in the data but never combined, and the sizes are guesses. The rerun shows the effect: most
-  tiers are at the ceiling and no query is missed by every method, so the benchmark cannot show
-  where family fails to recover a duplicate. Not built yet: a combined tier (name variant, shifted
-  or removed dates, blanked parent names and removed relatives together) and a severity ladder, so
-  that misses appear; the planned "realistic mix" at rates measured on the labelled real matches
+- **Single damages are mild; the combined tiers are guesses.** Each of t1 to t6 applies one kind
+  of damage, and the sizes are guesses. On those tiers most methods are at the ceiling and no query
+  is missed by every method. The combined tiers m1 to m3 (ADR 0017) add several damages at once at
+  three severities and do produce misses (see Results), but their levels are a sensitivity ladder,
+  not measured rates; the planned "realistic mix" at rates measured on the labelled real matches
   comes after RQ2 labelling.
 - **Augmentation–tier overlap.** The R-GCN is trained with record noise (dropped given name,
   dropped or shifted dates, name variants, dropped links) that overlaps t1, t2 and t4 and can favour
