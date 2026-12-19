@@ -53,7 +53,7 @@ def test_runner_body_equals_ollama_backend(monkeypatch):
 
     class R:
         def raise_for_status(self): pass
-        def json(self): return {"message": {"content": "x"}, "prompt_eval_count": 1}
+        def json(self): return {"message": {"content": "x"}, "prompt_eval_count": 100}
 
     monkeypatch.setattr(httpx, "post", lambda url, json, timeout: sent.append(json) or R())
     for json_mode in (True, False):
@@ -140,3 +140,26 @@ def test_runner_usable_reply():
     assert runner.is_usable('```json\n{"verdict": "match"}\n```')
     assert runner.is_usable('text {"verdict": "banana"} text')
     assert not runner.is_usable("") and not runner.is_usable("no json") and not runner.is_usable('{"a": 1}')
+
+
+def test_truncated_detects_silent_half_window_cut():
+    from acadian_er.rq2.backends import truncated
+    assert truncated(8192, 8192, 100)                 # filled the window
+    assert truncated(4098, 8192, 28000)               # cut to half: 0.15 tokens per character
+    assert not truncated(7500, 8192, 22000)           # long but whole: 0.34 tokens per character
+    assert not truncated(None, 8192, 28000) and not truncated(4098, None, 28000)
+
+
+def test_replay_uses_record_num_ctx(tmp_path):
+    import hashlib
+    from acadian_er.rq2.backends import ContextOverflowError
+    user = "u" * 30000
+    sha = hashlib.sha1(user.encode()).hexdigest()
+    p = tmp_path / "r.jsonl"
+    p.write_text(json.dumps({"prompt_sha1": sha, "reply": "{}", "prompt_eval_count": 10000,
+                             "overflow": False, "num_ctx": 16384}) + "\n")
+    assert ReplayBackend(BackendConfig(kind="replay", replay_path=str(p), num_ctx=8192)).complete("s", user) == "{}"
+    p.write_text(json.dumps({"prompt_sha1": sha, "reply": "{}", "prompt_eval_count": 10000,
+                             "overflow": False}) + "\n")
+    with pytest.raises(ContextOverflowError):
+        ReplayBackend(BackendConfig(kind="replay", replay_path=str(p), num_ctx=8192)).complete("s", user)

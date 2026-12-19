@@ -126,12 +126,11 @@ backend looks each reply up by the hash of the prompt and goes through the norma
 prompt without a reply aborts the run, and a flagged overflow is counted as one. The model build is
 whatever the notebook served, so the report names it. Real names leave the machine this way: the
 prompts go in a private dataset and private notebooks, which are deleted after the replies are
-downloaded. Say so in the report's ethics part.
+downloaded.
 
 **Hosted-provider privacy checklist** (before the first hosted call): in the OpenRouter privacy
 settings turn off training on prompts and turn on the data-safety setting (the hosted run was made with training off and the data-safety setting on; the exact wording of each setting is not recorded here); put `OPENROUTER_API_KEY` in
-`.env` (never committed). Hosted calls also send real names to the provider: mention it in the
-report's ethics part.
+`.env` (never committed). Hosted calls also send real names to the provider.
 
 ## Results
 
@@ -338,7 +337,7 @@ faithfulness check stays exact on purpose (a quoting check).
   variant is the same name.
 - **Real names leave the machine** for the hosted model (OpenRouter, with training turned off and
   its data-safety setting on) and for the notebook route (private dataset and private notebooks,
-  deleted after the replies are downloaded). Both are ethics points for the report.
+  deleted after the replies are downloaded).
 - **Resampling unit.** The bootstrap resamples pairs; pairs are not independent (a match implies
   matches among relatives, PROGRESS.md), so intervals are somewhat optimistic.
 - **Same definition of attribute-only as RQ1** (the person's own facts), so the two answers are

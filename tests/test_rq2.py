@@ -96,7 +96,7 @@ def test_ollama_num_ctx_sent_and_truncation_detected(monkeypatch):
     be = OllamaBackend(BackendConfig(kind="ollama", model="m", base_url="http://h:1", num_ctx=4096))
     be.complete("s", "u")
     assert sent[0]["options"]["num_ctx"] == 4096
-    with pytest.raises(ContextOverflowError, match="context window"):
+    with pytest.raises(ContextOverflowError, match="truncated"):
         be.complete("s", "u")
 
 

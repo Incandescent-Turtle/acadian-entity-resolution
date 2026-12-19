@@ -127,6 +127,9 @@ def main() -> None:
     ap.add_argument("--retry-invalid", type=int, default=2,
                     help="extra attempts for a reply that is not a JSON object with a verdict; "
                          "attempt n uses seed n-1 (0 is the first attempt's seed)")
+    ap.add_argument("--first-seed", type=int, default=0,
+                    help="seed of the first attempt (attempt n uses first_seed + n - 1); 1 for a "
+                         "second pass over replies whose seed-0 attempt was broken")
     a = ap.parse_args()
     url = a.ollama_url.rstrip("/")
 
@@ -157,9 +160,13 @@ def main() -> None:
             while True:
                 attempts += 1
                 body = build_body(a.model_tag, p["system"], p["user"], a.num_ctx,
-                                  json_mode=not a.no_json_mode, seed=attempts - 1)
+                                  json_mode=not a.no_json_mode, seed=a.first_seed + attempts - 1)
                 reply, used, err = ask(url, body, a.timeout)
-                overflow = bool(a.num_ctx and used is not None and used >= a.num_ctx)
+                # a filled window, or far fewer tokens read than the prompt's length (Ollama can cut
+                # a long prompt to about half the window silently); same rule as rq2/backends.py
+                n_chars = len(p["system"]) + len(p["user"])
+                overflow = bool(a.num_ctx and used is not None
+                                and (used >= a.num_ctx or used < 0.2 * n_chars))
                 broken = not overflow and not is_usable(reply)
                 if attempts == 1:
                     first_broken = broken
@@ -167,7 +174,8 @@ def main() -> None:
                     break
             rec = {"pair_id": p["pair_id"], "k": p["k"], "prompt_sha1": p["prompt_sha1"],
                    "reply": reply, "prompt_eval_count": used, "overflow": overflow,
-                   "attempts": attempts, "first_attempt_broken": first_broken}
+                   "attempts": attempts, "first_attempt_broken": first_broken,
+                   "num_ctx": a.num_ctx}
             if err:
                 rec["error"] = err
             f.write(json.dumps(rec, ensure_ascii=False) + "\n")

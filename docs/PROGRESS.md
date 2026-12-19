@@ -99,8 +99,14 @@ same-tree homonym check in the library.
 - **RQ2 local Llama run** (Ollama): k=0 and 2 on the 152 decided pairs first, then the unsure pairs
   and k=1 added with `rq2.resume`.
 - **RQ2 batch 2** (ADR [0019](decisions/0019-rq2-batch-2.md)): 200 more family-blind pairs (sources
-  A, B, C), rules fixed before labelling, config `configs/rq2_batch2.yaml`; candidates to build, then
-  blind labelling, then the hosted run (batch 2 alone, then pooled with `configs/rq2_pooled.yaml`).
+  A, B, C, ids p0191-p0390), rules fixed and committed before labelling; candidates built and checked;
+  blind labelling in progress. Model replies are being collected before the labels are final (the
+  prompts do not depend on labels; nothing is scored until labelling ends): hosted gpt-4.1-mini at
+  k=0..3, Llama and Jellyfish in notebooks at k=0..2 (Llama at `num_ctx` 16384). Then: batch 2 alone,
+  and pooled with `configs/rq2_pooled.yaml`.
+- **Llama notebook run (batch 1) finished and scored** (`rq2_llama_kaggle`); its 8 longest k=2 prompts
+  were silently truncated at `num_ctx` 8192 and rerun at 16384 (ADR 0018 addendum). Tables still to
+  copy into RQ2.md "Results".
 - **RQ2 notebook runs**: Llama (`rq2_llama_kaggle`) and Jellyfish-8B (`rq2_ollama_jellyfish`) over
   the 570 exported prompts each (190 pairs, k=0, 1, 2), replayed afterwards through the normal scoring.
 
@@ -123,8 +129,7 @@ same-tree homonym check in the library.
 6. After labelling: (a) a "realistic mix" damage tier for RQ1 at rates measured on the labelled real
    matches; (b) redo the name-search study on the labelled matches and on purified name-independent
    sets (also require a matching birth place or spouse birth year).
-7. Report: fill the remaining sections (`../report/REPORT_NOTES.md`); mention in the ethics part that
-   real names leave the machine for the hosted model and the notebook route (RQ2.md, threats to validity).
+7. Report: fill the remaining sections (`../report/REPORT_NOTES.md`).
 8. Optional, if time allows: one extra RQ2 condition "k=2 + sources", each citation as a short fact
    (`[S3] cites "<title>", p. 112, baptism`), same pairs, hosted model only. Sources and notes
    (343k citations, 114k notes in kept trees) are otherwise left out of RQ1 and RQ2 as future work:

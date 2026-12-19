@@ -29,9 +29,21 @@ and runs need to survive interruption.
   `invalid`: a missed match for recall, not a false match, and outside the decided rate. The hosted
   run had no invalid replies and was made before the rule, so it is unaffected.
 
+- **Silent truncation counts as overflow** (found 2026-12-18 in the Llama notebook run, before
+  its results were reported). Ollama does not always fill the window on a prompt longer than
+  `num_ctx`: it can cut the prompt to about half the window (4,098 tokens read at `num_ctx` 8192)
+  and answer anyway, without the instructions at the start, so the reply has no verdict. The 8
+  longest k=2 prompts (about 8,250 to 10,500 tokens) were cut this way. A prompt is now an overflow
+  when the tokens read fill the window **or** are fewer than 0.2 per character of the prompt
+  (`rq2/backends.py` `truncated`, same rule in `remote/run_ollama.py`); measured on the 570 notebook
+  prompts, whole prompts read at least 0.25 tokens per character and the cut ones 0.13 to 0.17.
+  Llama 3.1 supports long contexts, so its 8 cut prompts were rerun at `num_ctx` 16384 in a separate
+  notebook and merged into its replies; for prompts that already fit, the window size does not change
+  what the model reads. Jellyfish-8B (Llama 3 based, 8k native) keeps them as overflow.
+
 **Consequences.**
 - Real names leave the machine for the hosted model and for the notebook route; both are stated in
-  the report's ethics part.
+  RQ2.md, "Threats to validity".
 - Where a local and a notebook run of the same model overlap, they are a cross-check, not an exact
   replication: builds, precision and hardware differ.
 - The bootstrap treats pairs as independent, which they are not quite (a match implies matches

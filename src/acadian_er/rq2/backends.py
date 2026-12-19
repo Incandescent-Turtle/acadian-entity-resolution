@@ -31,6 +31,21 @@ class ContextOverflowError(RuntimeError):
     """The prompt filled the whole context window (it was probably truncated)."""
 
 
+# Ollama does not always fail loudly on a prompt longer than num_ctx: it can cut the prompt to about
+# half the window (prompt_eval_count 4098 at num_ctx 8192) and answer anyway. Measured on the 570
+# notebook prompts (2026-12-18): untruncated prompts report >= 0.25 tokens per character, the cut
+# ones 0.13-0.17. Below MIN_TOKENS_PER_CHAR the prompt is taken as truncated.
+MIN_TOKENS_PER_CHAR = 0.2
+
+
+def truncated(used: int | None, num_ctx: int | None, n_chars: int) -> bool:
+    """Did Ollama truncate a prompt of `n_chars` characters that it reports as `used` tokens?
+    True when it filled the window, or when far fewer tokens were read than its length implies."""
+    if not num_ctx or used is None:
+        return False
+    return used >= num_ctx or used < MIN_TOKENS_PER_CHAR * n_chars
+
+
 class MissingReplyError(LookupError):
     """The replay file has no reply for a prompt. A bug (stale or partial file), never an answer."""
 
@@ -97,7 +112,8 @@ class FakeBackend:
 
 
 class ReplayBackend:
-    """Replays the replies of a remote run (JSONL of {prompt_sha1, reply, overflow, error}).
+    """Replays the replies of a remote run (JSONL of {prompt_sha1, reply, overflow, error}, and
+    optionally num_ctx when the record was run with another window than the config's).
     An overflow record raises ContextOverflowError; a stored empty reply (a failed request)
     comes back as "" and is scored invalid, as a live HTTP failure would be."""
 
@@ -106,6 +122,7 @@ class ReplayBackend:
     seed = None
 
     def __init__(self, cfg: BackendConfig):
+        self.num_ctx = cfg.num_ctx
         if not cfg.replay_path:
             raise ValueError("replay backend needs rq2.backend.replay_path")
         self.records: dict[str, dict] = {}
@@ -127,6 +144,11 @@ class ReplayBackend:
         self.last_meta = {k: rec[k] for k in ("attempts", "first_attempt_broken") if k in rec}
         if rec.get("overflow"):
             raise ContextOverflowError("the remote run flagged this prompt as filling the context window")
+        # a record may carry its own window (a long prompt rerun at a larger num_ctx)
+        if truncated(rec.get("prompt_eval_count"), rec.get("num_ctx", self.num_ctx),
+                     len(system) + len(user)):
+            raise ContextOverflowError(f"the remote run read {rec.get('prompt_eval_count')} prompt tokens, "
+                                       "far fewer than the prompt's length: Ollama truncated it")
         return rec.get("reply", "")
 
 
@@ -157,9 +179,9 @@ class OllamaBackend:
         # Ollama silently truncates prompts longer than the context window; never let that
         # pass, it would change what the model saw.
         used = data.get("prompt_eval_count")
-        if self.cfg.num_ctx and used is not None and used >= self.cfg.num_ctx:
-            raise ContextOverflowError(f"prompt filled the whole context window ({used} >= num_ctx "
-                                       f"{self.cfg.num_ctx}); it was probably truncated. Raise num_ctx.")
+        if truncated(used, self.cfg.num_ctx, len(system) + len(user)):
+            raise ContextOverflowError(f"prompt truncated: {used} tokens read at num_ctx "
+                                       f"{self.cfg.num_ctx} for {len(system) + len(user)} characters")
         return data["message"]["content"]
 
 
