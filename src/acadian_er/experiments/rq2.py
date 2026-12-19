@@ -30,7 +30,7 @@ from ..config import Config, seed_everything
 from ..data import load_population
 from ..evaluation.report import markdown_table, write_manifest
 from ..rq2 import sources
-from ..rq2 import (GROUPS, ContextOverflowError, LabelledPair, build_context, group_rows,
+from ..rq2 import (GROUPS, active_groups, ContextOverflowError, LabelledPair, build_context, group_rows,
                    min_correct_k, paired_bootstrap, build_prompt, check_faithfulness, make_backend,
                    parse_response, read_labels, verification_metrics, write_labels)
 from ..rq2 import unsure_by_k, unsure_summary
@@ -66,12 +66,13 @@ def load_old_method_pairs(cfg: Config) -> pd.DataFrame:
 
 def stage_candidates(cfg: Config, log=print, people: list[Personne] | None = None,
                      citation_pairs: pd.DataFrame | None = None,
-                     old_pairs: pd.DataFrame | None = None) -> list[LabelledPair]:
+                     old_pairs: pd.DataFrame | None = None, dry_run: bool = False
+                     ) -> list[LabelledPair]:
     """Six pair sources with quotas (see `rq2.sources`). `citation_pairs` / `old_pairs` default
     to the Parquet export when `data.source` is `snapshot`, and to nothing for synthetic data."""
     seed_everything(cfg.seed)
     rc = cfg.rq2
-    if Path(rc.candidates_out).exists():
+    if Path(rc.candidates_out).exists() and not dry_run:
         raise SystemExit(f"{rc.candidates_out} already exists and is FROZEN as the labelled set "
                          "(labels are keyed to it). Move it aside to regenerate.")
     people = people if people is not None else load_population(cfg)
@@ -99,17 +100,30 @@ def stage_candidates(cfg: Config, log=print, people: list[Personne] | None = Non
     if "tfidf_family_only" in wanted:       # same seeded query sample as tfidf_names_differ
         pools["tfidf_family_only"] = sources.pool_tfidf_family_only(
             people, random.Random(f"{cfg.seed}/tfidf_queries"), rc.n_queries, rc.top_n)
-    pairs, stats = sources.select_pairs(pools, rc.candidate_sources, cfg.seed)
+    if "b2_shared_citation" in wanted and citation_pairs is not None:
+        pools["b2_shared_citation"] = sources.pool_shared_citation(index, citation_pairs)
+    if "b2_same_name_year" in wanted:
+        pools["b2_same_name_year"] = sources.pool_same_name_year(people)
+    if "b2_same_marriage_date" in wanted:
+        pools["b2_same_marriage_date"] = sources.pool_same_marriage_date(
+            people, rc.marriage_group_cap)
+    excluded = {_ordered(p.a, p.b) for path in rc.exclude_pairs_from for p in read_labels(path)}
+    if rc.exclude_pairs_from:
+        log(f"excluding {len(excluded)} pairs from {rc.exclude_pairs_from}")
+        pools = sources.exclude_pairs(pools, excluded)
+    pairs, stats = sources.select_pairs(pools, rc.candidate_sources, cfg.seed, rc.pair_id_start)
     for p in pairs:
         p.name_relation = sources.name_relation(index[p.a], index[p.b])
-    write_labels(pairs, rc.candidates_out)
+    if not dry_run:
+        write_labels(pairs, rc.candidates_out)
     log(f"{'source':30s} {'quota':>5} {'target':>6} {'available':>9} {'proposed':>8} {'kept':>5} {'same-tree':>9}")
     for s in stats:
         log(f"{s.name:30s} {s.quota:5d} {s.target:6d} {s.available:9d} {s.proposed:8d} {s.kept:5d} {s.same_tree:9d}")
     for s in stats:
         c = Counter(p.name_relation for p in pairs if p.source == s.name)
         log(f"  name_relation {s.name}: {dict(sorted(c.items()))}")
-    log(f"{len(pairs)} candidate pairs written to {rc.candidates_out} (fill in `label`)")
+    log(f"{len(pairs)} candidate pairs " + ("(dry run: nothing written)" if dry_run
+        else f"written to {rc.candidates_out} (fill in `label`)"))
     return pairs
 
 
@@ -206,7 +220,13 @@ def _read_stored(path, log) -> dict:
 def select_verify_pairs(cfg: Config, pairs: list[LabelledPair] | None, log=print) -> list[LabelledPair]:
     """The pairs `stage_verify` runs: labelled, unsure ones only if `include_unsure`, first `max_pairs`."""
     rc = cfg.rq2
-    pairs = pairs if pairs is not None else read_labels(rc.labels_path)
+    if pairs is None:
+        pairs = read_labels(rc.labels_path)
+        for path in rc.extra_labels_paths:          # e.g. batch 2 next to batch 1 (ADR 0019)
+            pairs += read_labels(path)
+        ids = [p.pair_id for p in pairs]
+        if len(ids) != len(set(ids)):
+            raise SystemExit("duplicate pair_id across rq2.labels_path and rq2.extra_labels_paths")
     pairs = [p for p in pairs if p.label is not None]
     if not rc.include_unsure:
         n_unsure = sum(p.label == "unsure" for p in pairs)
@@ -320,7 +340,8 @@ def stage_verify(cfg: Config, people: list[Personne] | None = None,
     df = pd.DataFrame(rows, columns=RECORD_COLUMNS)
     summary = verification_metrics(df)
     summary.to_csv(out / "summary.csv", index=False)
-    by_group = verification_metrics(group_rows(df), by=["group"])
+    groups = active_groups(df)
+    by_group = verification_metrics(group_rows(df, groups), by=["group"])
     by_source = verification_metrics(df, by=["source"])
     by_relation = verification_metrics(df, by=["name_relation"])
     by_decisive = verification_metrics(
@@ -341,7 +362,8 @@ def stage_verify(cfg: Config, people: list[Personne] | None = None,
                 markdown_table(by_decisive)]
     if rc.bootstrap_resamples and {0, 2} <= set(rc.ks):
         paired = pd.concat([paired_bootstrap(df, g, 0, 2, rc.bootstrap_resamples, cfg.seed)
-                            for g in ("headline", "family_informed", "all")], ignore_index=True)
+                            for g in groups],
+                           ignore_index=True)
         paired.to_csv(out / "paired_k_comparison.csv", index=False)
         sections += ["## Paired k=2 minus k=0 (bootstrap over pairs with a scored row at both k)",
                      markdown_table(paired)]

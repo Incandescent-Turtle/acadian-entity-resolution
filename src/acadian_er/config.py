@@ -182,7 +182,9 @@ class BackendConfig:
 
 
 CANDIDATE_SOURCES = ("shared_citation", "tfidf_names_differ", "old_method",
-                     "same_name_year_diff_parents", "random_same_surname", "tfidf_family_only")
+                     "same_name_year_diff_parents", "random_same_surname", "tfidf_family_only",
+                     # batch 2 (ADR 0019): family-blind, different trees only
+                     "b2_shared_citation", "b2_same_name_year", "b2_same_marriage_date")
 
 
 @dataclass
@@ -209,6 +211,12 @@ class RQ2Config:
     n_queries: int = 300          # tfidf_names_differ: real people sampled as queries
     top_n: int = 3                # tfidf_names_differ: top candidates kept per query
     old_method_min_criteria: int = 4
+    # batch 2 (ADR 0019): candidate files whose pairs are never proposed again, the number of
+    # the first pair id, and the largest same-marriage-date group kept
+    exclude_pairs_from: list[str] = field(default_factory=list)
+    pair_id_start: int = 1
+    extra_labels_paths: list[str] = field(default_factory=list)   # scored with labels_path
+    marriage_group_cap: int = 4
     max_pairs: int | None = None
     include_unsure: bool = False  # send `unsure` pairs to the model too (they are in no metric)
     resume: bool = False          # reuse valid records of an earlier responses.jsonl (same prompt hash)

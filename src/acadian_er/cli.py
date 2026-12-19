@@ -37,6 +37,8 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--out", help="output directory (snapshot / synth only)")
     parser.add_argument("--only-missing", action="store_true",
                         help="train: keep existing R-GCN checkpoints, train only the missing k")
+    parser.add_argument("--dry-run", action="store_true",
+                        help="rq2-candidates: count the pools and the selection, write nothing")
     args = parser.parse_args(argv)
     cfg = load_config(args.config)
 
@@ -74,7 +76,7 @@ def main(argv: list[str] | None = None) -> None:
     elif args.stage == "rq2-candidates":
         from .experiments.rq2 import stage_candidates
 
-        stage_candidates(cfg)
+        stage_candidates(cfg, dry_run=args.dry_run)
     elif args.stage == "rq2-retag":
         from .experiments.rq2 import stage_retag
 

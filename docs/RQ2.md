@@ -239,6 +239,14 @@ All 190 pairs are labelled (above); the group sizes below are the decided pairs.
   second is the labeller's rough judgement, made with the whole tree visible, so that breakdown is
   exploratory and carries no headline claim.
 
+**Batch 2 (ADR [0019](decisions/0019-rq2-batch-2.md), fixed 2026-12-18 after the first hosted
+results and before any batch-2 label).** 200 more pairs, all family-blind and from different trees:
+A more shared citations (quota 100), B the same name (identical or variant) and birth year with no
+condition on relatives (60), C the same exact marriage date, sex and birth year (40). No batch-1 pair
+is proposed again; ids continue at `p0191`. Labelled blind like batch 1. Reported with the same
+metrics and bootstrap for batch 2 alone (`batch2`) and for the pooled main group (`pooled_main`:
+batch-1 sources 1, 2, 5 and batch-2 A, B, C), always next to the batch-1 `headline` result.
+
 **Scope of claims.** The 190 pairs are a purposive sample: each source over-represents some kinds
 of pair. RQ2 results therefore describe these pairs, broken down precisely. They are not an
 estimate of how well an LLM verifies duplicates in general, and the pooled numbers are not
@@ -274,7 +282,9 @@ Set up the backend first (README, "GPU and local LLM setup"; `uv run python scri
 ```bash
 # 1) propose ~190 pairs from the six sources (quotas in rq2.candidate_sources); about 1 min
 acadian-er rq2-candidates --config configs/rq2_ollama.yaml   # -> data/rq2/candidates_to_label.jsonl (refuses to overwrite)
-# 2) hand-label in the browser, http://127.0.0.1:8765
+#    batch 2 (ADR 0019): own config and files; --dry-run counts the pools and writes nothing
+acadian-er rq2-candidates --config configs/rq2_batch2.yaml [--dry-run]   # -> data/rq2/batch2_candidates_to_label.jsonl
+# 2) hand-label in the browser, http://127.0.0.1:8765 (batch 2: --config configs/rq2_batch2.yaml)
 uv run python labeller/serve.py --config configs/rq2_ollama.yaml [--port 8765]   # -> data/rq2/labelled_pairs.jsonl
 # 3) recompute name tags after a change to the name comparison; writes *.retagged.jsonl, frozen files untouched
 acadian-er rq2-retag --config configs/rq2_ollama.yaml
@@ -282,6 +292,7 @@ acadian-er rq2-retag --config configs/rq2_ollama.yaml
 acadian-er rq2 --config configs/rq2_ollama.yaml              # local; or rq2_ollama_jellyfish.yaml
 uv run --env-file .env acadian-er rq2 --config configs/rq2_openai_compat.yaml   # hosted; the code does not read .env itself
 acadian-er rq2 --config configs/rq2_llama_replay.yaml        # score notebook replies (see above); or rq2_ollama_jellyfish_replay.yaml
+uv run --env-file .env acadian-er rq2 --config configs/rq2_pooled.yaml        # batch 1 + batch 2 (rq2.extra_labels_paths)
 # development only: ground-truth synthetic pairs, to test prompts and backends; never report these numbers
 acadian-er rq2-synthetic --config configs/dev_synthetic.yaml
 ```
@@ -297,7 +308,7 @@ first real run.
 | --- | --- |
 | `responses.jsonl` | per pair and k: pair metadata (source, name relation, …; never in the prompt), verdict, cited evidence, unsupported citations, raw reply, prompt hash |
 | `summary.csv`, `report.md` | the metrics above, per k, with `n_overflow`; the report also holds the tables below |
-| `summary_by_group.csv` | per k for `headline`, `family_informed`, `all` (Analysis plan) |
+| `summary_by_group.csv` | per k for `headline`, `family_informed`, `batch2`, `pooled_main`, `all` (Analysis plan; a group with no pairs in the run is absent) |
 | `summary_by_source.csv` | per k and pair source |
 | `summary_by_name_relation.csv`, `summary_by_family_decisive.csv` | per k; exploratory |
 | `paired_k_comparison.csv` | k=2 − k=0 for precision, recall, F1, accuracy on decided: difference, 95% bootstrap CI (`rq2.bootstrap_resamples`, 0 disables), `n_pairs`, `n_incomplete` |

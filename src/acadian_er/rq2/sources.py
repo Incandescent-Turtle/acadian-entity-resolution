@@ -21,6 +21,7 @@ import pandas as pd
 
 from genealogie_acadienne import Personne
 from genealogie_acadienne.commun.candidats import IndexCandidats
+from genealogie_acadienne.commun.dates import analyser_date
 from genealogie_acadienne.commun.variantes import (
     CleNom, NiveauNom, cle_nom_famille, cles_nom, comparer_cles, meme_nom,
 )
@@ -269,6 +270,76 @@ def pool_random_same_surname(people: list[Personne], rng: random.Random, n: int)
     return sorted(pairs)
 
 
+# --- batch 2 (ADR 0019): family-blind sources, different trees only --------------------
+
+def pool_same_name_year(people: list[Personne]) -> list[Pair]:
+    """B. Same birth year and the same name, identical or variant (graded level >= VARIANTE:
+    no omitted given name, no phonetic-only match, no ambiguous nickname), in different trees.
+    No condition on parents or any other relative. Placeholder names are out. Candidates are
+    bucketed by (birth year, surname key) and compared pairwise inside a bucket."""
+    blocks: dict[tuple[int, str], list[Personne]] = defaultdict(list)
+    names: dict[Cle, CleNom] = {}
+    for p in people:
+        year = p.faits.get("BIRT")
+        if not (year and has_real_name(p)):
+            continue
+        nk = person_name(p)
+        if nk.cles_prenoms and nk.cles_noms_famille:
+            names[cle(p)] = nk
+            for k in nk.cles_noms_famille:
+                blocks[(int(year), k)].append(p)
+    pairs = set()
+    for g in blocks.values():
+        for i, p in enumerate(g):
+            for q in g[i + 1:]:
+                if (p.tree_id != q.tree_id
+                        and comparer_cles(names[cle(p)], names[cle(q)], fonem_code).niveau
+                        >= NiveauNom.VARIANTE):
+                    pairs.add(ordered(cle(p), cle(q)))
+    return sorted(pairs)
+
+
+def full_marriage_dates(p: Personne) -> set[tuple[int, int, int]]:
+    """The person's marriage dates that are exact to the day: (year, month, day). Qualified
+    dates (ABT, BEF, AFT, EST, BET, OR) and dates without a day or month are left out."""
+    out = set()
+    for m in p.mariages:
+        d = analyser_date(m.get("date"))
+        if (d is not None and d.qualificatif == "exact" and d.annee_fin is None
+                and d.mois is not None and d.jour is not None):
+            out.add((d.annee, d.mois, d.jour))
+    return out
+
+
+def pool_same_marriage_date(people: list[Personne], group_cap: int = 4) -> list[Pair]:
+    """C. Same full marriage date (exact day), same sex and same birth year, in different trees;
+    no condition on the spouse or the name (placeholder names are out). People are grouped by
+    (marriage date, sex, birth year); a group of more than `group_cap` people is dropped whole
+    (a date shared that widely is more likely a default or a mass entry than one event)."""
+    groups: dict[tuple, list[Cle]] = defaultdict(list)
+    for p in people:
+        year = p.faits.get("BIRT")
+        if not (year and p.sexe in ("M", "F") and has_real_name(p)):
+            continue
+        for d in full_marriage_dates(p):
+            groups[(d, p.sexe, int(year))].append(cle(p))
+    pairs = set()
+    for g in groups.values():
+        if len(g) > group_cap:
+            continue
+        g = sorted(set(g))
+        for i, a in enumerate(g):
+            for b in g[i + 1:]:
+                if a[0] != b[0]:
+                    pairs.add(ordered(a, b))
+    return sorted(pairs)
+
+
+def exclude_pairs(pools: dict[str, list[Pair]], excluded: set[Pair]) -> dict[str, list[Pair]]:
+    """The pools without any pair in `excluded` (ordered keys), e.g. every pair of batch 1."""
+    return {k: [p for p in v if p not in excluded] for k, v in pools.items()}
+
+
 # --- quotas, rollover, dedup ----------------------------------------------------------
 
 @dataclass
@@ -288,8 +359,9 @@ class _Entry:
     others: list[str] = field(default_factory=list)
 
 
-def select_pairs(pools: dict[str, list[Pair]], sources: list[CandidateSource], seed: int
-                 ) -> tuple[list[LabelledPair], list[SourceStats]]:
+def select_pairs(pools: dict[str, list[Pair]], sources: list[CandidateSource], seed: int,
+                 id_start: int = 1) -> tuple[list[LabelledPair], list[SourceStats]]:
+    """`id_start`: number of the first pair id (batch 2 continues after batch 1)."""
     chosen: dict[Pair, _Entry] = {}
     stats, carry = [], 0
     for src in sources:
@@ -315,7 +387,7 @@ def select_pairs(pools: dict[str, list[Pair]], sources: list[CandidateSource], s
     order = [s.name for s in sources]
     final = sorted(chosen)
     random.Random(f"{seed}/order").shuffle(final)   # labeller must not see sources in blocks
-    pairs = [LabelledPair(f"p{i + 1:04d}", a[0], a[1], b[0], b[1], source=chosen[(a, b)].source,
+    pairs = [LabelledPair(f"p{i + id_start:04d}", a[0], a[1], b[0], b[1], source=chosen[(a, b)].source,
                           other_sources=sorted(chosen[(a, b)].others, key=order.index),
                           same_tree=a[0] == b[0])
              for i, (a, b) in enumerate(final)]

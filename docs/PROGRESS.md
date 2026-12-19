@@ -98,6 +98,9 @@ same-tree homonym check in the library.
 
 - **RQ2 local Llama run** (Ollama): k=0 and 2 on the 152 decided pairs first, then the unsure pairs
   and k=1 added with `rq2.resume`.
+- **RQ2 batch 2** (ADR [0019](decisions/0019-rq2-batch-2.md)): 200 more family-blind pairs (sources
+  A, B, C), rules fixed before labelling, config `configs/rq2_batch2.yaml`; candidates to build, then
+  blind labelling, then the hosted run (batch 2 alone, then pooled with `configs/rq2_pooled.yaml`).
 - **RQ2 notebook runs**: Llama (`rq2_llama_kaggle`) and Jellyfish-8B (`rq2_ollama_jellyfish`) over
   the 570 exported prompts each (190 pairs, k=0, 1, 2), replayed afterwards through the normal scoring.
 

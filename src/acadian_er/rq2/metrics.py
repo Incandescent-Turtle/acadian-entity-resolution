@@ -25,6 +25,10 @@ OVERFLOW = "overflow"
 GROUPS: dict[str, tuple[str, ...] | None] = {
     "headline": ("shared_citation", "tfidf_names_differ", "random_same_surname"),
     "family_informed": ("old_method", "same_name_year_diff_parents", "tfidf_family_only"),
+    # batch 2 (ADR 0019): alone, then pooled with the batch-1 headline sources
+    "batch2": ("b2_shared_citation", "b2_same_name_year", "b2_same_marriage_date"),
+    "pooled_main": ("shared_citation", "tfidf_names_differ", "random_same_surname",
+                    "b2_shared_citation", "b2_same_name_year", "b2_same_marriage_date"),
     "all": None,
 }
 
@@ -112,6 +116,15 @@ def unsure_by_k(rows: pd.DataFrame, ks: list[int]) -> pd.DataFrame:
         return len(vals) > 1
     wide["changes_with_k"] = [changes(r) for _, r in wide.iterrows()]
     return wide.rename(columns={k: str(k) for k in ks})
+
+
+def active_groups(rows: pd.DataFrame, groups: dict[str, tuple[str, ...] | None] = GROUPS
+                  ) -> dict[str, tuple[str, ...] | None]:
+    """The groups that have pairs in `rows`; `pooled_main` only when batch-2 pairs are present
+    (without them it would repeat `headline`)."""
+    has = lambda g: groups[g] is None or rows["source"].isin(groups[g]).any()
+    return {g: v for g, v in groups.items()
+            if has(g) and (g != "pooled_main" or ("batch2" in groups and has("batch2")))}
 
 
 def group_rows(rows: pd.DataFrame, groups: dict[str, tuple[str, ...] | None] = GROUPS) -> pd.DataFrame:

@@ -258,3 +258,53 @@ def test_diff_parents_marie_anne_not_same_name():
     assert S.pool_same_name_year_diff_parents(ppl) == [((1, "A"), (3, "A"))]
     assert S.name_relation(ppl[0], ppl[1]) == "partial"   # shares Marie only: tagged, not the same name
     assert S.name_relation(ppl[0], ppl[2]) == "subset"
+
+
+# --- batch 2 (ADR 0019) ----------------------------------------------------------------
+
+def test_same_name_year_different_trees_variant_or_better():
+    pairs = S.pool_same_name_year(people())
+    assert ((1, "I1"), (2, "I1")) in pairs and ((1, "I1"), (3, "I1")) in pairs   # no parent filter
+    assert ((1, "I1"), (1, "I2")) not in pairs                                   # same tree out
+    assert ((1, "I3"), (2, "I3")) in pairs                                       # surname variant
+    assert not any("I4" in k for p in pairs for _, k in p)                       # placeholders out
+    assert not any(a[0] == b[0] for a, b in pairs)
+
+
+def test_same_name_year_needs_same_year_and_rejects_subset():
+    ps = [P(1, "I1", "Marie", "Doucet", 1760), P(2, "I1", "Marie Anne", "Doucet", 1760),
+          P(3, "I1", "Marie", "Doucet", 1761)]
+    assert S.pool_same_name_year(ps) == []          # subset (omitted given name) and other year
+
+
+def M(tree, xid, sexe, naissance, *dates, prenoms="Jean", nom="Comeau"):
+    p = P(tree, xid, prenoms, nom, naissance, sexe=sexe)
+    p.mariages = [{"annee": None, "conjoint": None, "conjoint_norm": None, "date": d} for d in dates]
+    return p
+
+
+def test_full_marriage_dates_only_exact_day():
+    p = M(1, "I1", "M", 1750, "12 MAR 1775", "ABT 3 JUN 1780", "MAR 1781", "1782",
+          "BET 1 JAN 1783 AND 2 JAN 1783", None)
+    assert S.full_marriage_dates(p) == {(1775, 3, 12)}
+
+
+def test_same_marriage_date_sex_year_trees_and_cap():
+    ps = [M(1, "I1", "M", 1750, "12 MAR 1775", prenoms="Jean"),
+          M(2, "I1", "M", 1750, "12 MAR 1775", prenoms="Pierre", nom="Babin"),   # no name condition
+          M(1, "I2", "M", 1750, "12 MAR 1775", prenoms="Luc"),                    # same tree as I1
+          M(3, "I1", "F", 1750, "12 MAR 1775"),                                   # other sex
+          M(4, "I1", "M", 1751, "12 MAR 1775"),                                   # other birth year
+          M(5, "I1", "M", 1750, "13 MAR 1775")]                                   # other day
+    pairs = S.pool_same_marriage_date(ps, group_cap=4)
+    assert pairs == [((1, "I1"), (2, "I1")), ((1, "I2"), (2, "I1"))]
+    many = ps[:2] + [M(t, "I9", "M", 1750, "12 MAR 1775") for t in (6, 7, 8)]
+    assert S.pool_same_marriage_date(many, group_cap=4) == []                     # group of 5 dropped
+
+
+def test_exclude_pairs_and_id_start():
+    pools = {"b2_shared_citation": [((1, "a"), (2, "b")), ((1, "c"), (2, "d"))]}
+    kept = S.exclude_pairs(pools, {((1, "a"), (2, "b"))})
+    assert kept["b2_shared_citation"] == [((1, "c"), (2, "d"))]
+    pairs, _ = S.select_pairs(kept, [CandidateSource("b2_shared_citation", 5)], 0, id_start=191)
+    assert [p.pair_id for p in pairs] == ["p0191"]

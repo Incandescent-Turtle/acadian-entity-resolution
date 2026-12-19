@@ -1,0 +1,33 @@
+# RQ2 batch 2 (ADR 0019): 200 more pairs from family-blind sources, different trees only,
+# labelled blind like batch 1. Candidates: `acadian-er rq2-candidates --config configs/rq2_batch2.yaml`
+# (add --dry-run to count the pools); labelling: `labeller/serve.py --config configs/rq2_batch2.yaml`.
+# The hosted model scores batch 2 alone with this config; configs/rq2_pooled.yaml scores the
+# pooled main group (batch 1 + batch 2).
+name: rq2_batch2
+seed: 0
+results_dir: results
+
+data:
+  source: snapshot
+  snapshot_dir: data/snapshots/webtrees
+
+rq2:
+  include_unsure: true
+  backend:
+    kind: openai_compat
+    base_url: https://openrouter.ai/api/v1
+    model: openai/gpt-4.1-mini
+    api_key_env: OPENROUTER_API_KEY
+    temperature: 0.0
+    seed: 0
+    json_mode: true
+  ks: [0, 1, 2, 3]
+  labels_path: data/rq2/batch2_labelled_pairs.jsonl
+  candidates_out: data/rq2/batch2_candidates_to_label.jsonl
+  exclude_pairs_from: [data/rq2/candidates_to_label.jsonl]   # no batch-1 pair again
+  pair_id_start: 191                                         # ids continue after p0190
+  marriage_group_cap: 4
+  candidate_sources:       # in order; a shortfall passes to the next ones
+    - {name: b2_shared_citation, quota: 100}
+    - {name: b2_same_name_year, quota: 60}
+    - {name: b2_same_marriage_date, quota: 40}

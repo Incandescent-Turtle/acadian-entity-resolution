@@ -330,3 +330,11 @@ def test_metrics_retry_columns_and_old_rows():
     assert m["invalid_rate"] == 0.25 and m["first_attempt_invalid_rate"] == 0.5 and m["n_retried"] == 2
     old = verification_metrics(df[["k", "gold", "n_cited", "n_faithful", "verdict"]]).iloc[0]
     assert old["first_attempt_invalid_rate"] == old["invalid_rate"] and old["n_retried"] == 0
+
+
+def test_active_groups_pooled_only_with_batch2():
+    from acadian_er.rq2 import active_groups
+    b1 = pd.DataFrame({"source": ["shared_citation", "old_method"]})
+    assert set(active_groups(b1)) == {"headline", "family_informed", "all"}
+    both = pd.DataFrame({"source": ["shared_citation", "b2_same_name_year"]})
+    assert set(active_groups(both)) == {"headline", "batch2", "pooled_main", "all"}

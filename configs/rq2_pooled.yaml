@@ -1,0 +1,26 @@
+# RQ2 pooled scoring (ADR 0019): batch 1 and batch 2 labels together, hosted model. To reuse the
+# replies already paid for, put both runs' responses.jsonl into results/rq2_pooled/rq2/responses.jsonl
+# first; with resume, only missing calls are made. Groups: headline (batch 1), batch2, pooled_main.
+name: rq2_pooled
+seed: 0
+results_dir: results
+
+data:
+  source: snapshot
+  snapshot_dir: data/snapshots/webtrees
+
+rq2:
+  include_unsure: true
+  resume: true
+  backend:
+    kind: openai_compat
+    base_url: https://openrouter.ai/api/v1
+    model: openai/gpt-4.1-mini
+    api_key_env: OPENROUTER_API_KEY
+    temperature: 0.0
+    seed: 0
+    json_mode: true
+  ks: [0, 1, 2, 3]
+  labels_path: data/rq2/labelled_pairs.jsonl
+  extra_labels_paths: [data/rq2/batch2_labelled_pairs.jsonl]
+  candidates_out: data/rq2/candidates_to_label.jsonl
