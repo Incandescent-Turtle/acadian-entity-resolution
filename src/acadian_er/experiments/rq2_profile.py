@@ -183,6 +183,11 @@ def stage_profile(cfg: Config, people=None, pairs: list[LabelledPair] | None = N
     if pairs is None:
         path = pairs_path(cfg)
         pairs = read_labels(path)
+        if path == Path(cfg.rq2.labels_path):          # batch 2 next to batch 1 (ADR 0019)
+            for extra in cfg.rq2.extra_labels_paths:
+                pairs += read_labels(extra)
+            if len({p.pair_id for p in pairs}) != len(pairs):
+                raise SystemExit("duplicate pair_id across rq2.labels_path and rq2.extra_labels_paths")
         log(f"{len(pairs)} pairs read from {path}")
     kept = [p for p in pairs if p.a in index and p.b in index]
     if len(kept) < len(pairs):

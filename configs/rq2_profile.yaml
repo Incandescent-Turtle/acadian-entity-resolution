@@ -1,0 +1,51 @@
+# RQ2 retrieval profile (acadian-er rq2-profile): same name as the RQ1 run so its checkpoints are
+# found; writes results/rq1_webtrees/rq2/profile*.csv. Both labelled batches.
+# (copy of rq1_webtrees.yaml plus the rq2 block)
+# RQ1 on the real database, from a snapshot made with:
+#   acadian-er snapshot --config configs/rq1_webtrees.yaml   (reads data.database)
+# Defaults only, no tuning. Sized for a 6-8 GB GPU.
+name: rq1_webtrees
+seed: 0
+results_dir: results
+
+data:
+  source: snapshot
+  snapshot_dir: data/snapshots/webtrees
+  database: parquet         # where `snapshot` reads the tables: parquet | mariadb (.env)
+  parquet_dir: ../data/parquet
+
+benchmark:
+  out_dir: data/benchmarks/rq1_webtrees
+  n_anchors: 200            # per tier
+  min_fields: 4
+  min_family: 4
+  clone_depth: 1            # immediate family, as specified
+  variant_candidates: true  # variant-aware candidate list (library index + FONEM), shared by all methods
+  tiers: [t0_clean, t1_name, t2_dates, t3_parent_names, t4_neighbourhood, t5_one_line, t6_name_removed, m1_mild, m2_moderate, m3_severe]
+
+train:
+  ks: [0, 1, 2, 3]
+  epochs: 10
+  batch_size: 256
+  anchors_per_epoch: 20000
+  device: auto
+
+features:
+  name_channels: [orig, variant, phonetic]   # original spelling, variant groups, FONEM
+  year_center: 1875         # real median year is about 1895 (synthetic default: 1750)
+
+text_embedding:
+  st_model: sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2
+  st_device: auto
+
+rq1:
+  methods: [criteria_own, criteria_family, criteria_family_variants, tfidf, tfidf_variants, tfidf_family,
+            tfidf_family_variants, sentence_transformer, sentence_transformer_variants, rgcn_k0, rgcn_k1, rgcn_k2, rgcn_k3]
+  recall_ks: [5, 10]
+  unblocked:
+    enabled: true             # also search the whole population (ADR 0016); results in rq1_unblocked/
+
+rq2:
+  labels_path: data/rq2/labelled_pairs.retagged.jsonl
+  extra_labels_paths: [data/rq2/batch2_labelled_pairs.jsonl]
+  profile_top_n: 3
