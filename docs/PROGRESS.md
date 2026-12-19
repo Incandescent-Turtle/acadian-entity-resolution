@@ -44,6 +44,22 @@ Status and to-do only. Designs and results: [RQ1.md](RQ1.md), [RQ2.md](RQ2.md); 
      pair-order helper, pair selection once, pair metadata built once) and `rq2/sources.py` (pools,
      name tags, quota selection; pair selection must stay identical);
    - one shared JSONL reader.
+11. **Optional, not started: constraint propagation over graph neighbourhoods.** Infer date intervals
+    and place priors for records with a missing date or place, from the person's family neighbours.
+    - Date rules: mother 18-45 at a child's birth, parent 15-50 years older than a child, baptism days
+      or weeks after birth, marriage between the spouses' births and the first child's birth, death
+      after the last child's birth. Place prior: parents, spouse and siblings usually share the parish
+      or a neighbouring one (distance from the `wt_place_location` coordinates, about 74% of rows).
+    - Output is an interval plus a confidence, never a point value written back as fact.
+    - Possible uses: soft blocking or filter features for RQ1 retrieval (reject pairs whose plausible
+      lifespans or regions cannot overlap); labelled estimates as extra RQ2 prompt context.
+    - Caveats: an estimate must come only from a record's own side of the family, or it leaks the
+      duplicate match; validate by masking known dates, predicting them and measuring the error; first
+      check coverage (how many records with a missing birth have any dated relative; birth is dated on
+      about 45%, death 14%, places filled 20-30%); in the report it would be a deliberate change from
+      Milestone 2 and must be justified and reproducible.
+    - A learned spatio-temporal model was judged a poor fit (sparse events, no trajectories); rules
+      plus priors are the suggested version.
 
 ## Decisions waiting for the user
 

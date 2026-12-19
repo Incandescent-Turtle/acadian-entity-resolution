@@ -318,6 +318,19 @@ Smallest k at which the verdict is right, true matches only (gpt-4.1-mini):
 Llama on the same matches: among the 177, 176 right at k=0 and 1 at k=2; among the 11, 9 at k=0,
 1 at k=2 and 1 never. Verification mostly does not need the family even where retrieval does.
 
+### Family overlap in the true matches, and how fast k grows
+
+`scripts/family_context.py` (14 s; counts only, in `results/family_context/`). Of the 188 labelled
+true matches: 172 have both parents in both records, 8 have both in one record and none in the other, 6 have one record with a single parent and the other both, 1 has only the mother in both and 1 has no parent in either. None holds the father's line in one record and only the mother's in the other (checked on parent sex). The two records share at least one relative at k=1
+(parent, spouse or child with a matching name, graded comparison with variants, given and family name
+both required) in 182 pairs (parent 168, spouse 151, child 31); 187 if one shared name part suffices.
+Caveat: the matches were found through the pair sources and the labeller sees both families, so
+this is a lower bound on how different real duplicates' families can be, not an estimate for the
+database.
+
+People within k links, 20,000 random linked people (median / 90th percentile): k=1 2 / 7, k=2
+10 / 23, k=3 25 / 68. With 8 or more siblings (23% of them): 3 / 9, 18 / 33, 51 / 98.
+
 ## Prompt
 
 One prompt for every model and every k; only the facts differ, with one fixed fact order and
