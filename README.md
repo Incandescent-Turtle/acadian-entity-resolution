@@ -1,6 +1,6 @@
 # Acadian entity resolution
 
-Duplicate detection in an Acadian genealogy database (WebTrees, about 150,000 people in about 65
+Duplicate detection in an Acadian genealogy database (WebTrees, about 140,000 people in 65
 family trees). CISC 451 course project (Queen's University).
 
 **When does the family graph around a person help, compared with the person's record alone?**
@@ -11,12 +11,12 @@ The project asks the question twice.
 - **RQ1: retrieval.** Do R-GCN embeddings of the family neighbourhood (k = 0 to 3 hops) rank the
   true duplicate higher than attribute-only and rule-based methods? The real data has no known
   duplicates, so they are made by cloning well-documented people into a dummy tree and perturbing
-  the clones in five tiers; every method ranks the same name-blocked candidate list.
+  the clones in perturbation tiers (single and combined damages); every method ranks the same name-blocked candidate list.
   Design, methods and results: [docs/RQ1.md](docs/RQ1.md).
 - **RQ2: verification.** Given a candidate pair, does an LLM decide match / not match /
   insufficient information better, and cite its evidence more faithfully, when it sees the family
-  within k hops than when it sees the two records alone? About 190 real pairs from six sources
-  are hand-labelled (labelling is complete; results so far in the doc). Design, models and analysis plan: [docs/RQ2.md](docs/RQ2.md).
+  within k hops than when it sees the two records alone? Two batches of real pairs
+  (190 and 200) are hand-labelled. Design, models and analysis plan: [docs/RQ2.md](docs/RQ2.md).
 
 The data is a WebTrees database dump, which is not in this repository. The code depends on the
 library [`genealogie-acadienne`](https://github.com/Incandescent-Turtle/genealogie-acadienne)
@@ -27,8 +27,11 @@ comparison. The command line is `acadian-er`.
 
 Python 3.13 (pinned in `.python-version`), managed with [uv](https://docs.astral.sh/uv/).
 `uv sync` installs the **CUDA 12.6** PyTorch build on Windows and on Linux/WSL2 (the last
-line with kernels for Pascal GPUs such as the GTX 1060/1070, sm_61). See
-[docs/HARDWARE.md](docs/HARDWARE.md).
+line with kernels for Pascal GPUs, sm_61; `pyproject.toml` pins `torch>=2.14,<2.15` because 2.14 is the
+last release with cu126 wheels). On a CPU-only machine the same wheels work for tests (CUDA is just
+unavailable) but are a multi-GB download. Without uv, install torch from the cu126 index first
+(`pip install torch==2.14.1 --index-url https://download.pytorch.org/whl/cu126`), then
+`pip install -e . --group dev`.
 
 ```bash
 uv sync                                    # .venv + deps + genealogie-acadienne (pinned commit)
@@ -52,7 +55,7 @@ Needed only for training on the real graph and for RQ2 with a local model. Tests
 synthetic quickstart run on CPU without any of this.
 
 1. **GPU.** NVIDIA driver with CUDA 12.6 support (Windows driver >= 560; on WSL2 the
-   Windows driver is used, nothing to install in Linux). `uv sync` does the rest.
+   Windows driver is used, nothing to install in Linux; `/usr/lib/wsl/lib/nvidia-smi` shows the GPU). `uv sync` does the rest.
 2. **Ollama** (local LLM server). The installer needs `sudo`, so run it in a normal
    terminal (`!` in an agent session cannot type the password):
    ```bash
@@ -157,10 +160,8 @@ Every run is defined by its YAML config and `seed`, and writes `config.yaml` and
 | --- | --- |
 | [docs/RQ1.md](docs/RQ1.md) | RQ1: design, methods, metrics, how to run, results, name-search study, threats |
 | [docs/RQ2.md](docs/RQ2.md) | RQ2: the six pair sources, labelling, models, prompt, analysis plan, how to run |
-| [docs/PROGRESS.md](docs/PROGRESS.md) | status: done, in progress, next steps, open issues |
+| [docs/PROGRESS.md](docs/PROGRESS.md) | status and to-do |
 | [docs/DATASET_NOTES.md](docs/DATASET_NOTES.md) | facts about the data: trees to exclude, identifiers, name, date and place quirks |
-| [docs/DATA_MODEL.md](docs/DATA_MODEL.md) | `Personne` to graph and features; assumed vs confirmed |
+| [docs/DATA_MODEL.md](docs/DATA_MODEL.md) | `Personne` to graph and features; the synthetic generator |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | modules, data flow, interfaces |
-| [docs/HARDWARE.md](docs/HARDWARE.md) | PyTorch/CUDA for Pascal GPUs, WSL2, memory and timings |
-| [docs/LIBRARY_STAGING.md](docs/LIBRARY_STAGING.md) | code destined for `genealogie_acadienne` |
-| [docs/decisions/](docs/decisions/) | short ADRs for the design choices |
+| [docs/DECISIONS.md](docs/DECISIONS.md) | the design decisions, with context and consequences |

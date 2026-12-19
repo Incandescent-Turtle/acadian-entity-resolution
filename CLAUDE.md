@@ -1,43 +1,43 @@
 # acadian-entity-resolution — agent guide
 
 CISC 451 (Topics in Data Analytics, Queen's) course project. Duplicate detection
-(entity resolution) in an Acadian genealogy database: ~150,000 people across ~60
-WebTrees trees (MySQL/MariaDB, `wt_*` tables, GEDCOM-based).
+(entity resolution) in an Acadian genealogy database: about 140,000 people in 65 trees
+(the snapshot; 69 trees in the raw dump) of WebTrees (MySQL/MariaDB, `wt_*` tables, GEDCOM-based).
 
 Question: **when does the family-graph structure around a person help, compared
 with that person's record alone?**
 - **RQ1 (retrieval):** do R-GCN neighbourhood embeddings (k=1–3 hops) rank the true
-  duplicate higher than attribute-only methods? Ground truth by cloning + 5 perturbation tiers.
+  duplicate higher than attribute-only methods? Ground truth by cloning + perturbation tiers.
 - **RQ2 (verification):** does an LLM given family context (k=1–3) verify a pair better than with k=0?
   Hand-labelled real pairs; precision/recall/F1 + faithfulness of cited evidence.
 
 Designs: `docs/RQ1.md`, `docs/RQ2.md`. Code map: `docs/ARCHITECTURE.md`. Status: `docs/PROGRESS.md`.
 
 ## Current state
-**Start from `docs/PROGRESS.md`** (done, in progress, next steps, open issues); designs are in
-`docs/RQ1.md` and `docs/RQ2.md`, decisions in `docs/decisions/` (latest: ADR 0019, RQ2 batch 2).
-Real data is available offline: `../data/parquet/` is a Parquet export of the WebTrees
-tables; `acadian-er snapshot` turns it into a `Personne` snapshot (`data/snapshots/webtrees/`,
-~140k people); if the export is missing, make it from the SQL dump (README, "Getting the real data").
-Development and tests use the synthetic generator (`genealogie_acadienne.commun.synthetique`).
-The RQ1 rerun with the name-variant redesign finished on 2026-12-18 (tables in `docs/RQ1.md`); the single-damage tiers are saturated, and the combined-damage tiers m1-m3 (ADR 0017) are run and in `docs/RQ1.md`.
-RQ2: both batches labelled (190 + 200 pairs); hosted gpt-4.1-mini and notebook Llama are scored for batch 1, batch 2 and pooled (`docs/RQ2.md` "Results"); Jellyfish is running on Kaggle (`docs/PROGRESS.md`, "Start here").
-No hyperparameter tuning: defaults for every method.
+Status and to-do: `docs/PROGRESS.md`. Decisions: `docs/DECISIONS.md`. Real data is read offline from
+`../data/parquet/` via `acadian-er snapshot` (README, "Getting the real data"). Development and tests
+use the synthetic generator (`genealogie_acadienne.commun.synthetique`).
 
 ## Commands
 ```bash
 uv sync                     # torch cu126 (Pascal GPUs) on Windows and Linux/WSL2 (pyproject [tool.uv])
-
 uv run python scripts/check_setup.py --config configs/rq2_ollama.yaml   # GPU, RAM, data, Ollama: what is missing
 uv run pytest                                                   # all tests, CPU, < 1 min
-uv run acadian-er rq1 --config configs/dev_synthetic.yaml       # RQ1 end to end on synthetic data
+
+# synthetic data (development)
+uv run acadian-er rq1 --config configs/dev_synthetic.yaml       # RQ1 end to end
 uv run acadian-er rq2-synthetic --config configs/dev_synthetic.yaml
+
+# real data
 uv run acadian-er snapshot --config configs/rq1_webtrees.yaml   # Parquet export -> Personne snapshot (~45 s, 1.5 GB)
+uv run acadian-er rq1 --config configs/rq1_webtrees.yaml        # about 64 min at depth 1; use nohup for long runs
+uv run acadian-er rq2 --config configs/rq2_llama_replay.yaml    # score replies from a notebook run (replay configs)
+uv run --env-file .env acadian-er rq2 --config configs/rq2_openai_compat.yaml   # hosted (resume: true reuses paid replies)
+uv run python scripts/rq2_export_prompts.py --config configs/rq2_batch2_export.yaml  # prompts for remote/run_ollama.py
 ```
-GPU/Ollama/WSL2 setup (needs `sudo` in a real terminal for Ollama): README, "GPU and local LLM setup".
 Stages: `snapshot synth benchmark train evaluate report rq1 rq1-unblocked rq1-nameless rq2-candidates rq2-retag rq2 rq2-profile rq2-synthetic`
-(see "How to run" in `docs/RQ1.md` and `docs/RQ2.md`). Hosted RQ2 runs: `uv run --env-file .env acadian-er rq2 --config configs/rq2_openai_compat.yaml`.
-Notebook route: `scripts/rq2_export_prompts.py`, `remote/run_ollama.py`, `replay` configs.
+(see "How to run" in `docs/RQ1.md` and `docs/RQ2.md`; which config produced which RQ2 result: `docs/RQ2.md`, "Results").
+GPU/Ollama/WSL2 setup (needs `sudo` in a real terminal for Ollama): README, "GPU and local LLM setup".
 
 ## Rules
 - **Never commit data or `.env`.** `data/`, `results/`, `temp/`, checkpoints are gitignored.
@@ -46,14 +46,14 @@ Notebook route: `scripts/rq2_export_prompts.py`, `remote/run_ollama.py`, `replay
 - **Experiments must be reproducible:** seeded (`Config.seed`) and config-driven (YAML in
   `configs/`; unknown keys are errors). Every run writes `config.yaml` + `manifest.json`
   (git commit, library commit and state, seed) next to its results.
-- No hyperparameter tuning: defaults for every method (decision 2026-12-18).
+- No hyperparameter tuning: defaults for every method (decision in `docs/DECISIONS.md`).
 - Commits: small, focused, short human titles, minimal bullet bodies. The user is the
   only author: no co-author / attribution trailers.
 - **Before working with the real data** (loading, filtering trees, counting, matching, or
   interpreting results), read `docs/DATASET_NOTES.md`: trees to exclude, identifiers that
   don't work, name/date/place quirks. When you find a new quirk of the data, add it there
   (facts about the data only, no project code or results).
-- Where we guess about the real data, say so in `docs/DATA_MODEL.md`, not only in code.
+- Where we guess about the real data, say so in `docs/DATASET_NOTES.md`, not only in code.
 
 ## The library: `genealogie_acadienne`
 Required dependency (French), the user's own repo, checked out next to this one at
@@ -84,21 +84,18 @@ into the library, a push to `package-module`, and a pin bump here):
   (pandas, pyarrow, numpy); **never** the rest of `acadian_er`, torch, PyG or LLM code
   (enforced by `tests/lib_staging/test_frontiere.py`);
 - its own tests in `tests/lib_staging/`, with no DB and no project code;
-- every module listed in `docs/LIBRARY_STAGING.md` (purpose, destination, what changes on move).
+- moves into the library are recorded in `docs/DECISIONS.md#0001`.
 - **When unsure whether something is general or project-specific, ask the user.**
 
 ## Where things live
+Module map: `docs/ARCHITECTURE.md`.
+
 | Path | What |
 | --- | --- |
-| `src/acadian_er/lib_staging/` | waiting area for library-bound code (empty; see `docs/LIBRARY_STAGING.md`) |
-| `src/acadian_er/graph/` | Personne -> features + typed edges (PyG), k-hop ego batches |
-| `src/acadian_er/benchmark/` | cloning, perturbation tiers, labelled RQ1 queries |
-| `src/acadian_er/baselines/` | criteria (old method: own/family/family_variants), phonetic codes, TF-IDF and sentence-transformer (plain, family, variant rows) |
-| `src/acadian_er/model/` | R-GCN encoder, augmentations, contrastive training |
-| `src/acadian_er/evaluation/` | Recall@K, MRR, report tables |
-| `src/acadian_er/rq2/` | pair sources, contexts, prompt, LLM backends, parsing, faithfulness, metrics, labels |
-| `labeller/` | local page for hand-labelling the RQ2 pairs |
-| `src/acadian_er/experiments/` | stage functions used by the CLI and smoke tests |
+| `src/acadian_er/` | the package (graph, benchmark, baselines, model, evaluation, rq2, experiments, `lib_staging/`) |
 | `configs/` | experiment YAML (`tiny_test` for tests, `dev_synthetic`, real-data configs) |
-| `docs/` | `RQ1.md`, `RQ2.md`, `PROGRESS.md`, dataset notes, data model, architecture, hardware, library staging, `decisions/` (ADRs) |
-| `investigations/` | one-off analyses of the real data (`irregular_names/`: the survey behind the library's name-parsing rules). Outputs with real names are gitignored; clean up at hand-off |
+| `scripts/` | helper scripts (setup check, exports, census) |
+| `labeller/` | local page for hand-labelling the RQ2 pairs |
+| `pairs/` | released pair identifiers and tags (no names) |
+| `docs/` | designs (`RQ1.md`, `RQ2.md`), `PROGRESS.md`, `DECISIONS.md`, dataset notes, data model, architecture |
+| `investigations/` | one-off analyses of the real data; outputs with real names are gitignored; clean up at hand-off |

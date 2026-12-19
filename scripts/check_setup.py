@@ -37,7 +37,7 @@ def main() -> int:
     import torch
     cuda = torch.cuda.is_available()
     report(cuda, f"torch {torch.__version__}, CUDA available: {cuda}",
-           "uv sync (needs the cu126 build, see docs/HARDWARE.md); on WSL2 check "
+           "uv sync (needs the cu126 build, see docs/DECISIONS.md ADR 0002 and README, GPU and local LLM setup); on WSL2 check "
            "/usr/lib/wsl/lib/nvidia-smi")
     if cuda:
         free, total = torch.cuda.mem_get_info()

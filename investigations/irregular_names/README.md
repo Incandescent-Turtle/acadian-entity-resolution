@@ -2,8 +2,8 @@
 
 Analysis of unusual name forms in the WebTrees `wt_name` table (2026-12-14). It decided the
 name-parsing rules of the library (`genealogie_acadienne.commun.noms` and `commun.variantes`,
-library commits `dceacf0`..`1836c3d`). The decisions are also recorded in
-`docs/PROGRESS.md` (Done, "Data and library"). To be cleaned up at hand-off.
+library commits `dceacf0`..`1836c3d`). Every known data problem is catalogued in the library's
+`documents/problemes_donnees.md`; findings about the data are in `docs/DATASET_NOTES.md`. To be cleaned up at hand-off.
 
 - `find_irregular_names.py`: categorises every name (trees in `ARBRES_IGNORES` excluded):
   number of names, share, trees, and how many the library functions (`tokens_prenoms`,

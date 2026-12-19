@@ -34,3 +34,6 @@ investigations/*/output/*
 
 # Local GGUF weights for Ollama
 *.gguf
+
+# Labeller server log
+labeller/serve.log

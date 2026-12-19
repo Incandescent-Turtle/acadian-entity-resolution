@@ -6,9 +6,11 @@
 
 This file is the single home for the RQ2 design, pair sources, protocol, models, prompt,
 analysis plan and how to run it. RQ1 is in [RQ1.md](RQ1.md); status is in
-[PROGRESS.md](PROGRESS.md). Labelling is complete and the hosted run is finished; see "Results" for what exists so far.
+[PROGRESS.md](PROGRESS.md). Two labelled batches exist: batch 1, 190 pairs (55 match, 97 not_match,
+38 unsure; six sources, below) and batch 2, 200 pairs (133 match, 63 not_match, 4 unsure; family-blind
+sources, [ADR 0019](DECISIONS.md#0019)). See "Results" for the scored runs.
 
-## Pairs: six sources, 190 pairs
+## Batch 1: six sources, 190 pairs
 
 190 real pairs (150 was the floor promised in Milestone 2), hand-labelled, kept separate
 from the RQ1 clones. A pair comes from one of six sources; each pair records its `source`
@@ -63,8 +65,7 @@ counts the spouse as family, and is a rough judgement), and 62 pairs are same-tr
   which can favour k=2. `unsure` pairs are kept but excluded from precision and recall.
 - The labelling page (`labeller/`, stdlib only, 127.0.0.1) shows both records and their families side
   by side, one pair per block, and **hides each pair's source, name tag and same-tree flag** (blind
-  labelling). Keys: **m** match, **n** not a match, **u** unsure (each saves and moves on); **← / →**
-  previous / next. Tick "family decided it" and type a note *before* pressing the key. Notes of the
+  labelling). Keys and use: [../labeller/README.md](../labeller/README.md). Notes of the
   form `variant: x = y` record name variants missing from the library table; they are reviewed
   before being added. Going back shows the saved answer. It resumes at the first unlabelled pair.
 - Effort: 1–2 minutes a pair, 3–5 hours for 190. There was one labeller; a second labeller on about
@@ -80,14 +81,15 @@ counts the spouse as family, and is a rough judgement), and 62 pairs are same-tr
 
 ## Conditions and models
 
-| Model | Where | k | Status | Notes |
-|---|---|---|---|---|
-| gpt-4.1-mini via OpenRouter (`configs/rq2_openai_compat.yaml`) | hosted | 0, 1, 2, 3 | complete: 760 calls, all 190 pairs | 0.40 / 1.60 $ per 1M tokens, JSON mode and seed supported; about $1.30 for k=0..3 over 190 pairs; budget well under $10 |
-| Llama-3.1-8B-Instruct, Q4_K_M | local, Ollama (`configs/rq2_ollama.yaml`) | 0, 1, 2 | in progress: k=0 and 2 on the 152 decided pairs first; unsure pairs and k=1 added afterwards with resume | larger `num_ctx` possible |
-| Llama-3.1-8B-Instruct, Q4_K_M (Ollama library build) | remote GPU notebook, replayed (`configs/rq2_llama_replay.yaml`, run `rq2_llama_kaggle`) | 0, 1, 2 | in progress: 570 exported prompts | cross-check of the local Llama run where they overlap |
-| Jellyfish-8B (data-wrangling Llama-3 fine-tune, CC BY-NC 4.0), Q4_K_M | remote GPU notebook, replayed (`configs/rq2_ollama_jellyfish_replay.yaml`, run `rq2_ollama_jellyfish`) | 0, 1, 2 | in progress: 570 exported prompts | capped at an 8k context; the local config `configs/rq2_ollama_jellyfish.yaml` is the same model served by Ollama |
+| Model | Where | k | Notes |
+|---|---|---|---|
+| gpt-4.1-mini via OpenRouter | hosted | 0, 1, 2, 3 | 0.40 / 1.60 $ per 1M tokens, JSON mode and seed supported; about $1.30 for k=0..3 over the 190 batch-1 pairs; budget well under $10 |
+| Llama-3.1-8B-Instruct, Q4_K_M | local, Ollama | 0, 1, 2 | the run was stopped at 163 replies and is not scored; larger `num_ctx` possible |
+| Llama-3.1-8B-Instruct, Q4_K_M (Ollama library build) | remote GPU notebook, replayed | 0, 1, 2 | cross-check of the local Llama run where they overlap |
+| Jellyfish-8B (data-wrangling Llama-3 fine-tune, CC BY-NC 4.0), Q4_K_M | remote GPU notebook, replayed | 0, 1, 2 | capped at an 8k context; the local config `configs/rq2_ollama_jellyfish.yaml` is the same model served by Ollama |
 
-The 570 prompts per notebook run are 190 pairs at k=0, 1 and 2. The report states which run
+Which runs are scored is in "Results"; what is still to run is in [PROGRESS.md](PROGRESS.md).
+The 570 prompts per notebook run on batch 1 are 190 pairs at k=0, 1 and 2. The report states which run
 produced which number. The builds differ between routes (the notebook serves its own Ollama and
 GGUF build on other hardware), so where a local and a notebook run of the same model overlap, they
 are a cross-check, not an exact replication.
@@ -99,7 +101,15 @@ k=2 2,532 / 5,241 / 8,797; k=3 6,451 / 15,186 / 37,849. Seven pairs exceed about
 k=2: use a larger context for Llama; a prompt that fills the window is stored as `overflow`, kept out of the metrics and counted (see Metrics).
 Temperature is 0, the model version is pinned in the config, and raw replies are kept. Ollama
 truncates silently, so `rq2.backend.num_ctx` is set (8192 in the Ollama configs) and the backend
-raises if a prompt fills the window.
+flags a prompt that fills the window as an overflow. Ollama can also cut a prompt longer than
+`num_ctx` to about half the window and answer anyway, without the instructions at the start, so the
+reply has no verdict (4,098 tokens read at `num_ctx` 8192; the 8 cut k=2 prompts were about 8,250 to
+10,500 tokens). A prompt is therefore also an overflow when the tokens read are fewer than 0.2 per
+character of the prompt (`rq2/backends.py` `truncated`; the same rule in `remote/run_ollama.py`).
+Measured on the 570 notebook prompts, whole prompts read at least 0.25 tokens per character and the
+cut ones 0.13 to 0.17. Llama 3.1 supports long contexts, so its 8 cut prompts were rerun at
+`num_ctx` 16384 in a separate notebook and merged into its replies; for prompts that already fit,
+the window size does not change what the model reads. Jellyfish-8B (8k native) keeps them as overflow.
 
 Model facts: the RichardErkhov Jellyfish GGUF (pre-tokenizer `smaug-bpe`) produced unusable output
 in our tests, even with its documented raw prompt; the notebook run uses `mradermacher/Jellyfish-8B-GGUF`
@@ -107,7 +117,7 @@ in our tests, even with its documented raw prompt; the notebook run uses `mrader
 convert the official safetensors (16 GB) with llama.cpp. `ollama pull hf.co/…` can fail with
 "EOF" on some Ollama versions; download the file and use the Modelfile instead.
 
-### Running a model on a remote GPU notebook
+### Running a model on a remote GPU notebook (any hosted notebook service)
 
 Export the exact prompts, run them in the notebook, copy the replies back, and score them locally:
 
@@ -124,36 +134,35 @@ acadian-er rq2 --config configs/rq2_ollama_jellyfish_replay.yaml
 The runner sends the same request as `OllamaBackend` and can be re-run to resume. The `replay`
 backend looks each reply up by the hash of the prompt and goes through the normal scoring; a
 prompt without a reply aborts the run, and a flagged overflow is counted as one. The model build is
-whatever the notebook served, so the report names it. Real names leave the machine this way: the
-prompts go in a private dataset and private notebooks, which are deleted after the replies are
-downloaded.
+whatever the notebook served, so the report names it. Real names leave the machine this way (the
+prompts hold them): keep the uploaded prompts and notebook runs private and delete them once the
+replies are downloaded.
 
-**Hosted-provider privacy checklist** (before the first hosted call): in the OpenRouter privacy
-settings turn off training on prompts and turn on the data-safety setting (the hosted run was made with training off and the data-safety setting on; the exact wording of each setting is not recorded here); put `OPENROUTER_API_KEY` in
-`.env` (never committed). Hosted calls also send real names to the provider.
+**Hosted-provider privacy checklist** (before the first hosted call): in the provider's privacy
+settings turn off training on prompts and turn on its data-safety setting; put `OPENROUTER_API_KEY`
+in `.env` (never committed). Hosted calls send real names to the provider (ADR 0023).
 
 ## Results
 
-Status of the runs (2026-12-18, evening). Every number below is copied by script from the pooled
+Every number below is copied by script from the pooled
 runs' `summary_by_group.csv` and `paired_k_comparison.csv`; the batch-1 rows of a pooled run equal
 the batch-1 run's own tables.
 
-| Model / route | k | Pairs | Run (results/…) | Status |
-|---|---|---|---|---|
-| gpt-4.1-mini, hosted | 0–3 | batch 1 (190) | `rq2_openai_compat` | complete (retagged name tags) |
-| gpt-4.1-mini, hosted | 0–3 | batch 2 (200) | `rq2_batch2` | complete |
-| gpt-4.1-mini, hosted | 0–3 | pooled | `rq2_pooled` | complete (replies reused, 0 calls) |
-| Llama-3.1-8B, notebook | 0–2 | batch 1 | `rq2_llama_kaggle` | complete (8 long k=2 prompts rerun at 16k) |
-| Llama-3.1-8B, notebook | 0–2 | batch 2 | `rq2_b2_llama_kaggle` | complete (`num_ctx` 16384) |
-| Llama-3.1-8B, notebook | 0–2 | pooled | `rq2_pooled_llama_kaggle` | complete |
-| Llama-3.1-8B, local | 0–2 | batch 1 | `rq2_ollama` | stopped at 163 replies (k=0, 2), not scored; cross-check only |
-| Jellyfish-8B, notebook | 0–2 | batch 1 | `rq2_jellyfish_kaggle` | replies in; 12 Ollama timeouts being rerun; not scored |
-| Jellyfish-8B, notebook | 0–2 | batch 2 | — | running on Kaggle in two shards |
+| Model / route | k | Pairs | Run (results/…) | Config (`configs/`) | Status |
+|---|---|---|---|---|---|
+| gpt-4.1-mini, hosted | 0–3 | batch 1 (190) | `rq2_openai_compat` | `rq2_openai_compat.yaml` (`resume: true`) | complete: 760 calls (retagged name tags) |
+| gpt-4.1-mini, hosted | 0–3 | batch 2 (200) | `rq2_batch2` | `rq2_batch2.yaml` (`resume: true`: rescores the pre-run replies with the real labels) | complete |
+| gpt-4.1-mini, hosted | 0–3 | pooled | `rq2_pooled` | `rq2_pooled.yaml` (both batches via `rq2.extra_labels_paths`) | complete (replies reused, 0 calls) |
+| Llama-3.1-8B, notebook | 0–2 | batch 1 | `rq2_llama_kaggle` | `rq2_llama_replay.yaml` | complete (8 long k=2 prompts rerun at 16k) |
+| Llama-3.1-8B, notebook | 0–2 | batch 2 | `rq2_b2_llama_kaggle` | `rq2_batch2_llama_replay.yaml` | complete (`num_ctx` 16384) |
+| Llama-3.1-8B, notebook | 0–2 | pooled | `rq2_pooled_llama_kaggle` | `rq2_pooled_llama_replay.yaml` | complete |
+| Llama-3.1-8B, local | 0–2 | batch 1 | `rq2_ollama` | `rq2_ollama.yaml` | stopped, cross-check only, not scored |
+| Jellyfish-8B, notebook | 0–2 | batch 1 | `rq2_jellyfish_kaggle` | `rq2_ollama_jellyfish_replay.yaml` | not scored yet ([PROGRESS.md](PROGRESS.md)) |
+| Jellyfish-8B, notebook | 0–2 | batch 2, pooled | not run | `rq2_batch2_jellyfish_replay.yaml`, `rq2_pooled_jellyfish_replay.yaml` | not run |
 
 Groups (fixed before any run, see Analysis plan): `headline` = batch-1 family-blind sources 1, 2, 5;
 `family_informed` = batch-1 sources 3, 4, 6; `batch2` = all batch-2 pairs (family-blind sources,
-ADR 0019); `pooled_main` = headline + batch2. Unsure pairs are run but never scored. Batch-2 labels:
-133 match, 63 not_match, 4 unsure.
+ADR 0019); `pooled_main` = headline + batch2. Unsure pairs are run but never scored.
 
 **F1 by group and k** (precision / recall in brackets; `n` = decided pairs, matches):
 
@@ -203,7 +212,7 @@ claims: these pairs are a purposive sample (see Analysis plan), so the numbers d
 not an estimate of LLM verification in general.
 
 Batch-2 hosted replies were collected in two sittings: 346 in a pre-run while labelling was still
-blind (all pairs marked unsure so every pair ran), and 454 after an OpenRouter credit outage (HTTP
+blind (all pairs marked unsure so every pair ran), and 454 after a provider credit outage (HTTP
 402) was fixed, with the same config and seeds. Since commit 749d582 such backend failures are
 stored with `backend_error` and asked again on resume.
 
@@ -237,7 +246,7 @@ faithfulness: the share of citations whose ID exists in the context with a match
 the share of replies whose citations are all faithful. Bootstrap CIs and paired k=2 − k=0
 differences as for RQ1 (`evaluation/bootstrap.py`): pairs are resampled, the same resample for
 both k, over pairs with a scored row at both k (the others are counted as incomplete). `unsure`
-pairs are sent to the model only when `rq2.include_unsure` is true (all three RQ2 configs set it; ADR [0018](decisions/0018-rq2-unsure-run-replay-and-groups.md)). A reply that did not fit the context window
+pairs are sent to the model only when `rq2.include_unsure` is true (every RQ2 config sets it; [ADR 0018](DECISIONS.md#0018)). A reply that did not fit the context window
 gets verdict `overflow`: it is left out of every metric and counted in `n_overflow` (`n_pairs` =
 scored rows). The pairs the labeller marked `unsure` get their own exploratory table: the share of
 each verdict per source and k, and whether a pair's verdict changes with k. They have no ground
@@ -255,50 +264,62 @@ On resume, a stored record that used all its attempts is final; older records wi
 that have an empty reply are still retried. A record whose last attempt failed in the backend
 (network or HTTP error, for example 402 when the account is out of credit) carries
 `backend_error` and is always asked again on resume: it is no answer from the model. The run
-prints a warning with the number of such records.
+prints a warning with the number of such records. The hosted batch-1 run had no invalid replies and
+predates the retry rule, so it is unaffected.
 
 Rerunning about 30 pairs 3 times per hosted model
 to measure stability is planned, not done.
 
 ## Analysis plan (agreed 2026-12-18)
 
-All 190 pairs are labelled (above); the group sizes below are the decided pairs.
+All 190 pairs are labelled (see "Labelling protocol" for the counts by source).
 - **Main result:** k=2 versus k=0 on the pairs chosen without family information: source 1
-  (shared citation), 2 (TF-IDF, names differ) and 5 (random same surname): 110 pairs, 83 decided, 23 of them matches.
-  Because there are only 23 matches, intervals on recall are wide.
+  (shared citation), 2 (TF-IDF, names differ) and 5 (random same surname): 110 pairs, 83 decided,
+  23 matches, so intervals on recall are wide (hence batch 2).
 - **Reported separately, "pairs chosen with family information":** source 3 (the old method),
-  4 (different parents) and 6 (only TF-IDF with family finds it): 69 decided pairs, 32 matches.
+  4 (different parents) and 6 (only TF-IDF with family finds it).
 - **Source 6 keeps its own question:** TF-IDF needed the family to retrieve these pairs; does the
   LLM need the family (k=2) to verify them, or can it decide from the records alone (k=0)?
-- The pooled result over all 152 decided pairs is secondary.
-- The 38 `unsure` pairs are an exploratory extra: they are run (ADR 0018) but never scored.
+- The pooled result over all 152 decided pairs is secondary. The 38 `unsure` pairs are an
+  exploratory extra: they are run (ADR 0018) but never scored.
 - The k=2 minus k=0 difference is a paired bootstrap over pairs (complete cases, pairs resampled).
   Per pair the smallest correct k is also recorded (`min_correct_k.csv`).
 - Break results down by `name_relation` and by "family decided it" (the labeller's term). The
   second is the labeller's rough judgement, made with the whole tree visible, so that breakdown is
   exploratory and carries no headline claim.
 
-**Batch 2 (ADR [0019](decisions/0019-rq2-batch-2.md), fixed 2026-12-18 after the first hosted
-results and before any batch-2 label).** 200 more pairs, all family-blind and from different trees:
-A more shared citations (quota 100), B the same name (identical or variant) and birth year with no
-condition on relatives (60), C the same exact marriage date, sex and birth year (40). No batch-1 pair
-is proposed again; ids continue at `p0191`. Labelled blind like batch 1. Reported with the same
-metrics and bootstrap for batch 2 alone (`batch2`) and for the pooled main group (`pooled_main`:
-batch-1 sources 1, 2, 5 and batch-2 A, B, C), always next to the batch-1 `headline` result.
+**Batch 2 ([ADR 0019](DECISIONS.md#0019), fixed 2026-12-18 after the first hosted
+results and before any batch-2 label).** 200 more pairs, all family-blind, different trees only,
+drawn in this order (a shortfall passes to the next source; config `configs/rq2_batch2.yaml`):
+- A `b2_shared_citation` (quota 100): source 1's rule (same source title, page, event and date).
+- B `b2_same_name_year` (quota 60): same birth year and same name, identical or variant (graded
+  level at least `VARIANTE`: no omitted given name, no phonetic-only match, no ambiguous nickname).
+  No condition on relatives.
+- C `b2_same_marriage_date` (quota 40): same marriage date exact to the day (no `ABT`, `BEF`, `AFT`,
+  `BET`, `OR`; day and month present), same sex, same birth year. No condition on spouse or name.
+  People are grouped by (date, sex, birth year); a group of more than 4 is dropped whole
+  (`rq2.marriage_group_cap`).
+
+Sources 2 and 5 are not reused. No batch-1 pair is proposed again (`rq2.exclude_pairs_from`), nor a
+self pair, an ignored tree or a placeholder name. Selection is the batch-1 code (seeded shuffle per
+source, `seed: 0`, dedup, shuffled order); ids continue at `p0191` to `p0390`; the candidates go to
+a separate frozen file. Pool sizes (dry run, batch 1 excluded): A 229, B 2,239, C 2,999; every
+quota is met. Labelled blind like batch 1. Reported with the same metrics, bootstrap and retry rule
+for batch 2 alone (`batch2`) and for the pooled main group (`pooled_main`: batch-1 sources 1, 2, 5
+and batch-2 A, B, C), always next to the batch-1 `headline` result. The hosted model runs first.
 
 **Scope of claims.** The 190 pairs are a purposive sample: each source over-represents some kinds
 of pair. RQ2 results therefore describe these pairs, broken down precisely. They are not an
 estimate of how well an LLM verifies duplicates in general, and the pooled numbers are not
 representative of the database. This is a limitation and is stated as one.
 
-**Per-pair retrieval profile** (`acadian-er rq2-profile`, built and tested; still to run: the RQ1
-checkpoints it needs now exist). For each labelled pair, record which RQ1 matchers
+**Per-pair retrieval profile** (`acadian-er rq2-profile`; needs the RQ1 checkpoints). For each labelled pair, record which RQ1 matchers
 retrieve it, and at what rank in RQ1's candidate list, querying with each side of the pair. People in
 the same tree stay in the list (the library's `exclure_meme_arbre` option is off by default since
 2026-12-18; in RQ1 it never mattered, as every query is a clone in its own clone tree).
 Outputs: `profile.csv` (pair x matcher x direction) and `profile_summary.csv` (one row per pair,
 `found_without_family` = a family-blind matcher ranks it in the top 3). The matchers are grouped as:
-- family-blind (k=0): `exact_name`, `criteria_own`, `tfidf`, `tfidf_variants`,
+- family-blind (k=0): `criteria_own`, `tfidf`, `tfidf_variants`,
   `sentence_transformer(_variants)`, `rgcn_k0`;
 - family-aware: `criteria_family`, `criteria_family_variants`, `tfidf_family(_variants)`,
   `rgcn_k1`..`rgcn_k3`.
@@ -312,29 +333,31 @@ stays the pre-registered headline.
 
 ## How to run
 
-Set up the backend first (README, "GPU and local LLM setup"; `uv run python scripts/check_setup.py
---config configs/rq2_ollama.yaml`). `rq2.backend.kind` is `fake` (deterministic, offline; tests and
+Set up the backend first (README, "GPU and local LLM setup"). `rq2.backend.kind` is `fake` (deterministic, offline; tests and
 `rq2-synthetic`), `ollama`, `replay` (replies exported from a notebook), or `openai_compat` (`base_url`, `model`, `api_key_env`; OpenRouter is
 `https://openrouter.ai/api/v1`; a vLLM or llama.cpp server on a cluster is
 `http://<host>:<port>/v1`).
 
 ```bash
-# 1) propose ~190 pairs from the six sources (quotas in rq2.candidate_sources); about 1 min
-acadian-er rq2-candidates --config configs/rq2_ollama.yaml   # -> data/rq2/candidates_to_label.jsonl (refuses to overwrite)
-#    batch 2 (ADR 0019): own config and files; --dry-run counts the pools and writes nothing
-acadian-er rq2-candidates --config configs/rq2_batch2.yaml [--dry-run]   # -> data/rq2/batch2_candidates_to_label.jsonl
+# 1) propose pairs from the sources (quotas in rq2.candidate_sources); about 1 min
+acadian-er rq2-candidates --config configs/rq2_ollama.yaml   # batch 1 -> data/rq2/candidates_to_label.jsonl (refuses to overwrite)
+acadian-er rq2-candidates --config configs/rq2_batch2.yaml [--dry-run]   # batch 2 (ADR 0019); --dry-run counts the pools and writes nothing
 # 2) hand-label in the browser, http://127.0.0.1:8765 (batch 2: --config configs/rq2_batch2.yaml)
 uv run python labeller/serve.py --config configs/rq2_ollama.yaml [--port 8765]   # -> data/rq2/labelled_pairs.jsonl
 # 3) recompute name tags after a change to the name comparison; writes *.retagged.jsonl, frozen files untouched
 acadian-er rq2-retag --config configs/rq2_ollama.yaml
-# 4) verify with the LLM at every k in rq2.ks
-acadian-er rq2 --config configs/rq2_ollama.yaml              # local; or rq2_ollama_jellyfish.yaml
+# 4) verify with the LLM at every k in rq2.ks (configs: table below)
+acadian-er rq2 --config configs/rq2_ollama.yaml
 uv run --env-file .env acadian-er rq2 --config configs/rq2_openai_compat.yaml   # hosted; the code does not read .env itself
-acadian-er rq2 --config configs/rq2_llama_replay.yaml        # score notebook replies (see above); or rq2_ollama_jellyfish_replay.yaml
-uv run --env-file .env acadian-er rq2 --config configs/rq2_pooled.yaml        # batch 1 + batch 2 (rq2.extra_labels_paths)
 # development only: ground-truth synthetic pairs, to test prompts and backends; never report these numbers
 acadian-er rq2-synthetic --config configs/dev_synthetic.yaml
 ```
+
+Which config produced which result is in the "Results" table. "Retagged labels" is
+`data/rq2/labelled_pairs.retagged.jsonl`, with name tags recomputed by `rq2-retag`; the notebook
+(replay) and Jellyfish configs read it. Two configs are not results: `rq2_batch2_blind_prerun.yaml`
+(the batch-2 hosted pre-run before labelling: every pair marked unsure so all are sent) and
+`rq2_batch2_export.yaml` (input of `scripts/rq2_export_prompts.py` for batch 2).
 
 To continue an interrupted `rq2` run, or to add pairs or a k to a finished one, set `rq2.resume: true` (or add it to the config). Records already in
 `responses.jsonl` are reused without a model call when their prompt hash is unchanged and they are not an error or overflow; the rest are run. Replies are flushed to disk after every call.
@@ -375,10 +398,70 @@ faithfulness check stays exact on purpose (a quoting check).
 - **Prompt hint.** The `[name_comparison]` fact gives every k the same name help; it is computed
   from the own names only, so it does not leak family information, but it does tell the model that a
   variant is the same name.
-- **Real names leave the machine** for the hosted model (OpenRouter, with training turned off and
-  its data-safety setting on) and for the notebook route (private dataset and private notebooks,
-  deleted after the replies are downloaded).
+- **Real names leave the machine** for the hosted model and for the notebook route; see the
+  privacy checklist above.
 - **Resampling unit.** The bootstrap resamples pairs; pairs are not independent (a match implies
-  matches among relatives, PROGRESS.md), so intervals are somewhat optimistic.
+  matches among relatives, "Open design questions" below), so intervals are somewhat optimistic.
 - **Same definition of attribute-only as RQ1** (the person's own facts), so the two answers are
   comparable.
+
+## Open design questions
+
+- **How many duplicate pairs does the database hold?** Nothing reports it; the only counts are the
+  old method's 29,980 same-name pairs, the sampled RQ2 pairs and RQ1's candidate-list sizes. Cheap
+  part: per source, write down the pool it could offer (the `rq2-candidates` log prints "pairs
+  available"), its quota and the share judged a match; the sampling is purposive, so this gives a
+  scale, not a prevalence. Proper part, if wanted: label a small random sample from one defined pool
+  (for example all same-name cross-tree pairs) for a prevalence with a confidence interval.
+- **Relative check on pairs (not built).** A proposed pair can be two different people who are kin,
+  typically father and son with the same name. This does not prove they differ, so tag it, do not
+  drop it. Tags: (a) same tree: graph distance (parent, child, spouse, sibling, grandparent); (b)
+  cross tree: either person matches a relative of the other (same or variant name, compatible dates);
+  (c) a birth-year gap of about 15+ years between same-name people. Use: flag these pairs and report
+  their share per source; exclude them from the headline sources if the labels show they are
+  non-matches; filter the RQ1 nameless suggestions (87% of first suggestions share the query's tree).
+  The candidate file is frozen, so this is re-tagging, like `rq2-retag`.
+- **Matches propagate to relatives (nothing built).** If A and B are the same person, their parents
+  are probably the same pair too (spouses and children less surely), so labels are not independent.
+  Consequences: count matched people, not pairs, and bootstrap over clusters of connected pairs;
+  a match found through the parents' agreement must not be used to check a model shown those same
+  parents; at k=2 the gain on a pair can be inherited from a pair already labelled, so report the
+  share of pairs whose parents' pair is also in the file; a same-name pair whose parents clearly
+  differ is the father/son case, one whose parents also match is not. The RQ1 clone benchmark builds
+  the propagation in (the clone's relatives are copies), which is part of why single damages are
+  saturated.
+
+## Whole-database pair census
+
+`scripts/pair_census.py` pairs everyone in the snapshot with the variant-aware candidate index (same
+tree allowed), counts the old method's seven criteria with variant-aware relative names, and
+tabulates pairs by criteria hit, with and without kin tags (same-tree graph distance 1-2, a parent or
+child carrying the other's name), plus distinct people and clusters. Only pairs with at least
+`--min-criteria` (default 4) are counted exactly: a pair with no own-fact criterion (birth, baptism,
+death, burial) can hit at most 3 of 7, so it is skipped unseen. Output: `results/pair_census/`
+(`table.md`, `counts.csv`, `pairs_min4.csv`; keys and tags only, no names). The run is finished. "Very
+sure" is a threshold picked from the table, not fixed here. Caveats for any number: the criteria are
+not independent (a pair with the same relatives' names also agrees on parents and children), the kin
+tags are partial (cross-tree kin without a name clash is not caught), and no sample has been checked
+by hand; the RQ2 labels are the place to check each threshold's precision.
+
+## Future work
+
+Not part of the report's results.
+- **Our pipeline on the whole database:** run the R-GCN and text retrievers, then the LLM verifier,
+  over everyone in the snapshot and report how many pairs are picked up and judged possibly real,
+  next to the census count. Needs a similarity cutoff, a rule for clusters and a labelled
+  representative sample, stratified by stage, to estimate how many picked-up pairs are real.
+- **Ideas for a real pairing system.** *Name variants from relatives:* give each person extra graded
+  variants built from the father's surname and the spouses' surnames (the database has no
+  married-name or alias rows, so a woman under her birth name is not found under her married name);
+  keep the original spelling (ADR 0015); this is a library change first. *Show more per candidate:*
+  rank how similar the parents, spouses and children are (graded comparison per role) and name the
+  likely explanations ("name changed through marriage", "dit name", "variant spelling") as
+  suggestions for a reviewer, not evidence.
+- **Sources and notes as context** (optional extra condition "k=2 + sources", hosted model only, each
+  citation as a short fact such as `[S3] cites "<title>", p. 112, baptism`). Sources and notes
+  (343k citations, 114k notes in kept trees) are otherwise left out: they would change a second
+  variable next to k, notes are free text the faithfulness check cannot verify (it checks cited fact
+  ids), 63% of notes are import logs, and they would lengthen k=2 prompts. Also a shared-citation
+  feature for retrieval.

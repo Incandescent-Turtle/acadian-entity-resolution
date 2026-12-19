@@ -6,7 +6,7 @@ years, drop places. Graph noise (dropping family links) is done in `ego_batch`.
 
 These are deliberately generic and NOT the benchmark tiers (no dit-name
 swap, no blanking of parents' names, no line removal); see
-docs/decisions/0004-contrastive-training.md for the leakage discussion.
+docs/DECISIONS.md (ADR 0004) for the leakage discussion.
 """
 
 from __future__ import annotations

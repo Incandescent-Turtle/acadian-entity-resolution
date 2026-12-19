@@ -3,8 +3,7 @@
 How `genealogie_acadienne`'s `Personne` maps onto our graph and features, and what
 we **assume** versus what is **confirmed**. The assumptions below were checked against the
 offline export on 2026-11-26 with `scripts/audit_real_data.py` (report in
-`results/audit/audit.md`, not committed); what follows from them is in `PROGRESS.md` and the RQ docs.
-Practical notes on the dataset for future researchers are in `DATASET_NOTES.md`.
+`results/audit/audit.md`, not committed); the facts found are in `DATASET_NOTES.md`.
 
 Legend:
 - **Confirmed**: read in the library code (`genealogie_acadienne`, `package-module`) or its
@@ -76,69 +75,7 @@ appears about 4 times. These are **confirmed** (recorded by the user).
 The channels are set by `features.name_channels` (default all three); a checkpoint trained with a different layout is incompatible. Relatives' names are **not** features. Family information reaches the model only through
 edges, so k=0 is attribute-only.
 
-## Assumptions about the real data (checked 2026-11-26)
-
-Numbers are from the audit, on the raw export (149,553 people, 69 trees) or the snapshot
-(140,248 people, 66 trees, before HANKINSON was added to the ignored trees; now 140,045 and 65).
-
-1. **Dit names. Partly refuted.**
-   - **Confirmed:** dit names sit inside `n_full`, after the surname (99.8%), marked `dit`
-     or `dite`. 10.3% of name rows have one.
-   - **Refuted:** that a dit is usually an alternative *surname*. 63% of aliases are a
-     form of the person's own given names, i.e. the name they went by ("Marie Léa Comeau
-     dite Léa"). Another 26% are other nicknames ("dit Harry", "dit Joe", "dit l'aîné").
-     At most 7% match a surname in the database, and even those are often nicknames
-     ("dite Hattie").
-   - 5% have several aliases ("dit Alphée ou Alpheus", "dite soit Rosalie ou Rose Anne",
-     "dit X dit Y"). Parentheses also carry alternatives: "Michel (Pierre) DUGAS",
-     "Johnson (Jeanson)", "(dit Jasmin)".
-2. **Name types. Refuted.** `n_type` is always `NAME`. There are no `_MARNM` or `_AKA`
-   rows; only 41 people have a second name row (28 after the ignored trees).
-3. **Given names. Confirmed.** `n_givn` is filled (99.8%) and is always contained in
-   `n_full`. 60% of people have one given name, 37% two, 3% three or more, so a
-   "dropped first given name" is only possible for about 40%.
-   Surnames are in capitals in about a third of the rows (tree convention).
-4. **Dates. Confirmed.**
-   - 99.7% of 169,582 event dates parse with `analyser_date`; 93% are exact, 6% `ABT`, the
-     rest `BEF`/`AFT`/`BET`. Months are English GEDCOM abbreviations; no French months and
-     no dual dating seen. 8 Julian dates.
-   - The unparsed 0.3% are mostly alternatives ("22 AUG 1892 OR 25 AUG 1892", "1706 OR
-     1707") and day-month without a year.
-   - **Not as assumed:** the period. Median year 1895, 90th percentile 1949; the data is
-     mostly 19th–20th century, not the 17th–18th. A few typo years (150, 2977).
-   - `DEAT` appears on 100% of records but has a date on only 14% (a bare `1 DEAT` means
-     "deceased").
-5. **Places. Confirmed free text, sparse.** 11,519 distinct `PLAC` strings, comma-separated,
-   1–9 levels (median 3), with inconsistent forms for the same place ("Meteghan, comté de
-   Digby, Nouvelle-Écosse" vs "?, , , , CANADA, Meteghan, Nouvelle-Écosse").
-   `wt_places` holds a per-tree hierarchy and `wt_place_location` has coordinates for 74%
-   of its rows; neither is used yet.
-6. **Sex. Confirmed.** M 50.5%, F 49.1%, U 0.4%.
-7. **Families. Confirmed.**
-   - At most one FAMC per person (63.5% have one). `PEDI` is `birth` except 9 `adopted`.
-   - 8 same-sex couples and 13 U/U couples, likely data errors; 2,400 families with one
-     spouse missing. 27,542 families have no children.
-   - 2-hop neighbourhoods are small: median 11 people, p99 61, max 106.
-8. **Overlap between trees. Weaker than assumed.**
-   - 19% of people have no candidate at all in another tree (no shared surname key and
-     given name). 46% have a candidate with exactly the same name, but of the people with
-     a birth year only 4.9% have one with the same name *and* year.
-   - **`_UID` is not a ground truth.** 7,113 `_UID`s occur in several trees, but they come
-     from copies of whole trees: `FAMILLES.ACADIENNES` is AMIRAULT + BABIN + ALLAIN
-     (6,910 = 4,515 + 1,912 + 483), and `babin_test` is a copy of BABIN. Only 203 pairs
-     survive in the snapshot, and they are another whole-tree copy (below).
-   - **New:** HANKINSON (39) was imported from `HARRINGTON_cleaned.ged`, so it holds the
-     same 203 records as HARRINGTON (40); it was overwritten on the site on 2025-03-18
-     (see `DATASET_NOTES.md`). Now ignored by the library.
-   - `REFN` is a per-tree counter, not an identity.
-9. **Excluded trees. Confirmed right, one added.** The three original ignored trees are
-   copies or tests (above); HANKINSON is now ignored too. `babin_test` is spelled in
-   lowercase in `wt_gedcom` but is still skipped (9,508 people removed = 6,910 + 1,912 +
-   483 + 203).
-
-Not modelled yet: 343k source citations (`SOUR`, 7,537 sources; 541 source titles appear
-in several trees) and 117k notes. `person_comparisons` (the old method's 29,980 pairs)
-has 201 pairs sharing a `_UID`, i.e. the HANKINSON/HARRINGTON copy.
+What the audit found about the real data (dit names, name types, dates, places, families, overlap between trees, excluded trees) is in [DATASET_NOTES.md](DATASET_NOTES.md).
 
 ## What the synthetic generator imposes (synthetic, not facts about the real data)
 

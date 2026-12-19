@@ -13,7 +13,7 @@ dependencies = [
     # Pinned to a commit on the `package-module` branch.
     "genealogie-acadienne @ git+https://github.com/Incandescent-Turtle/genealogie-acadienne.git@32c200623860e0705c21cf47e1f60e2a54d22d68",
     # PyTorch: uv takes the CUDA 12.6 build on Windows (see [tool.uv.sources] and
-    # docs/HARDWARE.md); cu126 is the last wheel line with Pascal (sm_61) kernels, and
+    # docs/DECISIONS.md, ADR 0002); cu126 is the last wheel line with Pascal (sm_61) kernels, and
     # 2.14 is its last release.
     "torch>=2.14,<2.15",
     # Linux (WSL2): the cu126 wheel's CUDA runtime libraries. uv locks torch's dependencies
@@ -39,7 +39,7 @@ dependencies = [
 dev = ["pytest>=8"]
 
 # uv: torch with CUDA 12.6 (last line with Pascal kernels) on Windows and Linux (WSL2 uses the Windows driver).
-# pip ignores this; see docs/HARDWARE.md.
+# pip ignores this; see docs/DECISIONS.md (ADR 0002).
 [tool.uv.sources]
 torch = [
     { index = "pytorch-cu126", marker = "sys_platform == 'win32' or sys_platform == 'linux'" },

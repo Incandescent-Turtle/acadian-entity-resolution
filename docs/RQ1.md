@@ -6,8 +6,7 @@
 This file is the single home for the RQ1 design, methods, metrics, how to run it, and its
 results. RQ2 is in [RQ2.md](RQ2.md); status and open work are in [PROGRESS.md](PROGRESS.md).
 
-The RQ1 results below are from the full rerun of 2026-12-18 (name-variant redesign, ADR
-[0015](decisions/0015-graded-name-comparison.md), clone depths 1, 2 and 3). The name-search
+The RQ1 results below are from the full rerun of 2026-12-18 (name-variant redesign, [ADR 0015](DECISIONS.md#0015), clone depths 1, 2 and 3). The name-search
 study further down still predates the redesign and is to be redone.
 
 ## Design
@@ -121,7 +120,6 @@ compared at all (ADR 0015).
 | `criteria_own` | the old method restricted to the person's own facts (birth, baptism, death, burial); k=0 equivalent (ADR 0011) | exact pool bonus on the normalised full name |
 | `criteria_family` | the old method as is (`exact_name` is its former name): the same plus marriage (spouse names), parents and children. Pairs with R-GCN k≥1 | exact |
 | `criteria_family_variants` | `criteria_family` with relatives and the pool compared by the graded comparison (identical, variant, subset count as the same); same criteria and score (ADR 0014) | graded |
-| `exact_name` | alias of `criteria_family` for old configs | exact |
 | `soundex`, `daitch_mokotoff`, `fonem`, `double_metaphone` | name codes only (RQ1 part 1; not in the real configs' `rq1.methods`) | phonetic |
 | `tfidf` | own facts: character 2–4-gram TF-IDF of the record written out as text | as written |
 | `tfidf_family` | `tfidf` plus ` | parents: A; B | spouses: C | children: D; E` (ADR 0012) | as written |
@@ -158,8 +156,7 @@ criteria_family−criteria_own, criteria_own−k0, criteria_family−k2, criteri
 Every command is `acadian-er <stage> --config <yaml>`. A run is defined by its YAML file and
 `seed`. Outputs go to `results/<name>/` with `config.yaml` (resolved config) and `manifest.json`
 (git commit, library commit and state, seed, timestamp); `data/` and `results/` are gitignored.
-Stages: `snapshot synth benchmark train evaluate report rq1 rq1-unblocked rq2-candidates rq2-retag rq2 rq2-synthetic`.
-Get the real data first (README, "Getting the real data").
+The stage list is in CLAUDE.md and the README. Get the real data first (README, "Getting the real data").
 
 | Config | Use |
 | --- | --- |
@@ -172,7 +169,7 @@ Get the real data first (README, "Getting the real data").
 
 ```bash
 acadian-er snapshot  --config configs/rq1_webtrees.yaml   # tables -> data/snapshots/webtrees/ (~45 s, 1.5 GB)
-acadian-er rq1       --config configs/rq1_webtrees.yaml   # benchmark + train + evaluate (~14 min on a 6 GB GPU)
+acadian-er rq1       --config configs/rq1_webtrees.yaml   # benchmark + train + evaluate (about 64 min at depth 1, see Timing)
 # or one stage at a time:
 acadian-er benchmark --config configs/dev_synthetic.yaml  # anchors, clones, tiers, candidates
 acadian-er train     --config configs/dev_synthetic.yaml  # one R-GCN per k in train.ks
@@ -183,8 +180,26 @@ uv run python scripts/rq1_failures.py --config configs/rq1_webtrees.yaml [--top 
 ```
 
 For long runs launch outside an interactive session (`nohup uv run acadian-er rq1 --config … >
-results/logs/<name>.log 2>&1 &`). Depth 3 with k=3 is slow (CPU-bound neighbourhood building);
-time it rather than guess.
+results/logs/<name>.log 2>&1 &`); `scripts/run_rq1_all.sh` runs the whole sequence and writes
+`results/logs/rq1_all.status`.
+
+**Timing.** Hardware needed: an NVIDIA Pascal-class GPU with 6-8 GB is enough; the bottleneck is the
+CPU (augmenting and featurising records in Python), not the GPU, and GPU memory stays under 100 MB on
+the development data. The 2026-12-18 full rerun (from `rq1_all.status`; each run trains k=0..3 and
+includes the m tiers and the no-blocking search): depth 1 about 64 min, the nameless-record step
+(`rq1-nameless`) about 13 min, depth 2 about 64 min, depth 3 about 65 min; about 3.5 hours in all.
+Training time per epoch on `dev_synthetic.yaml` (42k people, 168k directed edges, batch 256, 20k anchors
+per epoch, 3 epochs): k=0 about 5 s, k=1 about 21 s, k=2 about 61 s. Epoch time depends on
+`anchors_per_epoch`, not on graph size.
+
+**Optional: reuse depth-1 checkpoints at depths 2 and 3** (saves about 40 min per run;
+`scripts/run_rq1_reuse.sh` covers the add-a-tier case only). Training gets identical inputs at every clone
+depth: the training graph is the population without clone trees, the anchor pool is drawn independently
+of depth, each tier's skip rule only looks at what a depth-1 clone already holds, and the `train`,
+`features` and `text_embedding` blocks of the three configs are identical. Run `benchmark`, copy the
+checkpoints, then `evaluate` and `rq1-unblocked`. Guard: `checkpoint_matches` compares the features
+config but not the library commit, so reuse only checkpoints trained with the same library commit,
+and say in the report that the depths share models.
 
 Methods are chosen with `rq1.methods` (names in the table above). To add a method that needs no
 training to an existing run, add it to `rq1.methods` and rerun `evaluate`. To add a k to an
@@ -214,7 +229,7 @@ Source: `results/rq1_webtrees/rq1/` (`summary.csv`, `ci.csv`, `paired.csv`, `rep
 and 3 in `results/rq1_webtrees_depth2/` and `_depth3/`. Snapshot of 140,045 people, project commit
 `6174107`, library commit `32c2006`, seed 0, all methods at their defaults, name-variant redesign
 included. 200 queries per tier in nine tiers (t0–t5 and the combined m1–m3, run on the same
-checkpoints, ADR [0017](decisions/0017-combined-damage-tiers-and-checkpoint-reuse.md)); the "all"
+checkpoints, [ADR 0017](DECISIONS.md#0017)); the "all"
 column pools those nine tiers, 1,800 queries (`t6_name_removed` is scored only without blocking).
 MRR (recall@5 and recall@10 are in `report.md`).
 The runs before the redesign are archived in `results/backups/`.
@@ -353,6 +368,11 @@ rerun, on the labelled RQ2 matches and on purified sets):
   | FONEM | 74.4% | 82.4% |
   | Double Metaphone | 80.6% | 85.0% |
 
+  On these sets the library keys and the phonetic codes find clearly more than exact names (shared
+  citations: 72% exact names, 77% library keys, 80–81% Soundex / DM / Double Metaphone; marriages:
+  81%, 84%, 85%), so the finding on the name-selected set above, that no encoder finds many more,
+  holds only for that set.
+
   For relatives (father / mother / spouse, both sides present), same marriage: exact 76.8 / 72.8 /
   79.4%, library keys 80.2 / 77.3 / 83.2%, Soundex 82.9 / 81.5 / 84.4%, FONEM 78.3 / 75.4 / 81.1%;
   shared citation: exact 73.0 / 77.6 / 79.4%, library keys 75.7 / 78.2 / 83.2%, Soundex 79.6 /
@@ -419,6 +439,11 @@ rerun, on the labelled RQ2 matches and on purified sets):
 - **Circular name noise.** Tier-1 noise and the variant-aware methods draw on the same variant
   table; the graded comparison reduces but does not remove this.
 - **Name-search sets are noisy** (see the caveat above).
+- **Library name table and checkpoints.** The k=1/k=2 R-GCN results once shifted (−.0025 on t2: one
+  query, rank 1 to 2, at both clone depths) because "elise" was added to the library's name table
+  after the k=0..2 checkpoints were trained; `evaluate` rebuilds features with the current library,
+  so the old checkpoints saw different features, and the k=3 versus k=2 comparison was not like for
+  like. Fix: run manifests record the library commit, and the rerun retrained every checkpoint.
 - **Real data only.** Synthetic results were a pipeline check and are not reported.
 - **Synthetic generator.** Tests and development use `commun.synthetique`; its assumptions are in
   [DATA_MODEL.md](DATA_MODEL.md).

@@ -106,14 +106,15 @@ If HANKINSON is kept, every HARRINGTON person has a perfect duplicate; these are
 
 ## Names
 - `wt_name.n_type` is always `NAME`: there are no `_MARNM` (married name) or `_AKA` rows.
-  Only 41 people have two name rows. Alternative names live **inside** `n_full`.
+  Only 41 people have two name rows (28 outside the excluded trees). Alternative names live **inside** `n_full`.
 - `n_givn` / `n_surn` are reliable: filled for 99.8%, and `n_givn` is always part of
   `n_full`. About a third of the trees write surnames in CAPITALS.
+- Sex: M 50.5%, F 49.1%, U 0.4%.
 - 60% of people have one given name, 37% two, 3% three or more.
 - **Dit names** (10.3% of names) are written after the surname as `dit` / `dite`:
   "Timothée COMEAU dit Tim", "Marie Léa Comeau dite Léa". They are the name the person went
   by (an aka), usually a form of one of their own given names (63%) or a nickname (26%: Harry,
-  Joe, Hattie, l'aîné). Few are surnames. Another tree may know the person **only** by that
+  Joe, Hattie, l'aîné). Few are surnames (at most 7% match a surname in the database, and even those are often nicknames). Another tree may know the person **only** by that
   name ("Tim Comeau", or no proper given name at all), so a dit is a possible given name.
   - 5% list several: "dit Alphée ou Alpheus", "dite soit Rosalie ou Rose Anne", "dit X dit Y".
   - Parentheses also carry alternatives: "Michel (Pierre) DUGAS", "Johnson (Jeanson)",
@@ -150,6 +151,7 @@ If HANKINSON is kept, every HARRINGTON person has a perfect duplicate; these are
   variants, not as exact strings.
 
 ## Dates and events
+- 99.7% of 169,582 event dates parse; 93% are exact, 6% `ABT`, the rest `BEF`/`AFT`/`BET`.
 - Dates follow standard GEDCOM (English month abbreviations, `ABT`/`BEF`/`AFT`/`BET`). The few
   odd ones (0.3%) are mostly alternatives ("22 AUG 1892 OR 25 AUG 1892", "1706 OR 1707") or
   a day and month with no year. 8 Julian dates, no dual dating (1745/46). Kept trees: 314 of
@@ -175,7 +177,7 @@ If HANKINSON is kept, every HARRINGTON person has a perfect duplicate; these are
   88, after 90: 13. Details: the library catalogue.
 
 ## Places
-- Free-text `PLAC`, comma-separated, 1–9 levels; 11,519 distinct strings. The same place is
+- Free-text `PLAC`, comma-separated, 1–9 levels (median 3); 11,519 distinct strings. The same place is
   written in many forms: "Meteghan, comté de Digby, Nouvelle-Écosse" vs
   "?, , , , CANADA, Meteghan, Nouvelle-Écosse".
 - Filled on only 20–30% of events.
@@ -202,7 +204,7 @@ If HANKINSON is kept, every HARRINGTON person has a perfect duplicate; these are
   (Port-Royal).
 
 ## Families
-- At most one `FAMC` per person; `PEDI` is `birth` except 9 `adopted`.
+- At most one `FAMC` per person (63.5% have one); `PEDI` is `birth` except 9 `adopted`.
 - 61,681 families; 27,542 have no children (couple only), about 2,400 lack one spouse.
   8 same-sex and 13 unknown-sex couples are most likely entry errors.
 - Raw link errors (kept trees): 1 person is their own parent. Spouse roles disagree with sex in
@@ -210,7 +212,7 @@ If HANKINSON is kept, every HARRINGTON person has a perfect duplicate; these are
   families have neither, with an empty string, not NULL, in both spouse columns (so a naive
   "husband = wife" test finds them). 4,518 people married more than once (up to 5).
 - Families are small in each tree: in a sample of 3,000 people, the family within two links
-  (parents, children, spouses, and theirs) had a median of 11 people (max 106).
+  (parents, children, spouses, and theirs) had a median of 11 people (p99 61, max 106).
 
 ## Sources and notes
 - 343,308 citations (`SOUR` links) to 7,537 sources. Sources are per tree (`@S12@` means
@@ -235,6 +237,7 @@ If HANKINSON is kept, every HARRINGTON person has a perfect duplicate; these are
 
 ## How much the trees overlap
 Without the excluded trees (about 140,000 people):
+- About 12,000 names are shared by more than one person.
 - 46% of people have someone in another tree with exactly the same name, but of the people
   with a birth year, only 4.9% have someone with the same name **and** birth year.
 - 19% have nobody in another tree sharing even a surname (allowing spelling variants and
