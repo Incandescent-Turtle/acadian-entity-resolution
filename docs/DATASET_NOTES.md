@@ -242,6 +242,23 @@ Without the excluded trees (about 140,000 people):
 - So real cross-tree duplicates exist but are a minority: most same-name pairs are different
   people (316 "Marie LeBlanc" in 42 trees).
 
+## Record pairs to investigate
+Pairs found by hand that are not settled yet. Note what was checked and the outcome once
+resolved.
+
+- **CORPORON `I0151` vs MIUS `I0376`** (found December 2026). Same name, birth year 1810,
+  parents (CORPORON `F0060` = MIUS `F0169`: same couple) and husband (CORPORON `I0152` = MIUS
+  `I0374`). The husband's first wife is the same in both trees (CORPORON `I0357` = MIUS `I0375`),
+  and both trees date the marriage between 27 Mar 1848 and 25 Sep 1851. They disagree on:
+  - birth: 17 Jul 1810 at Sainte-Anne-du-Ruisseau (baptised 22 Jul) vs 29 Jul 1810, no place;
+  - death: 8 Oct 1878, Paroisse St-Ambroise, Yarmouth vs 30 Apr 1904, Buttes Amirault;
+  - burial: 11 Oct 1878, St-Ambroise vs 2 May 1904, Buttes Amirault.
+
+  The death sources differ: CORPORON cites the St-Ambroise register (BMS 1877-1918), MIUS the
+  Buttes Amirault register (1900-1912) and the 1901 census. Most likely one woman with a wrong
+  death in one tree (a namesake's 1904 burial, or a misread 1878 entry). Open: which death is
+  hers; check both registers.
+
 ## Checking a newer dump
 - **Copied trees:** list `gedcom_filename` against `gedcom_name` in `wt_gedcom`, then count
   `_UID`s shared between each pair of trees (`1 _UID` lines of `i_gedcom`). A pair sharing
