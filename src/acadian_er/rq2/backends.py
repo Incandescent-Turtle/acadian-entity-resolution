@@ -115,7 +115,9 @@ class ReplayBackend:
     """Replays the replies of a remote run (JSONL of {prompt_sha1, reply, overflow, error}, and
     optionally num_ctx when the record was run with another window than the config's).
     An overflow record raises ContextOverflowError; a stored empty reply (a failed request)
-    comes back as "" and is scored invalid, as a live HTTP failure would be."""
+    comes back as "" and is scored invalid, as a live HTTP failure would be. Newer records carry a
+    `status`: error raises (a backend failure), length (output cap hit) is returned as "" (invalid),
+    overflow raises ContextOverflowError, ok / invalid replay the stored reply."""
 
     name = "replay"
     supports_retry = False
@@ -142,7 +144,12 @@ class ReplayBackend:
         if rec is None:
             raise MissingReplyError(f"no replayed reply for prompt sha1 {sha}")
         self.last_meta = {k: rec[k] for k in ("attempts", "first_attempt_broken") if k in rec}
-        if rec.get("overflow"):
+        status = rec.get("status")   # absent in records of older runs: handled as before
+        if status == "error":        # timeout / connection failure: a backend failure, retried on resume
+            raise RuntimeError(f"the remote run failed on this prompt: {rec.get('error', 'error')}")
+        if status == "length":       # hit the output cap: a truncated reply is never a verdict
+            return ""
+        if rec.get("overflow") or status == "overflow":
             raise ContextOverflowError("the remote run flagged this prompt as filling the context window")
         # a record may carry its own window (a long prompt rerun at a larger num_ctx)
         if truncated(rec.get("prompt_eval_count"), rec.get("num_ctx", self.num_ctx),
