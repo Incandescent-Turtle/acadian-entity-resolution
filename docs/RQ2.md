@@ -215,7 +215,10 @@ same policy (`--retry-invalid`) and writes `attempts` and `first_attempt_broken`
 file does not retry again. Every metrics table has `invalid_rate` (final, after retries) next to
 `first_attempt_invalid_rate` (before any retry) and `n_retried` (rows with more than one attempt).
 On resume, a stored record that used all its attempts is final; older records without `attempts`
-that have an empty reply are still retried.
+that have an empty reply are still retried. A record whose last attempt failed in the backend
+(network or HTTP error, for example 402 when the account is out of credit) carries
+`backend_error` and is always asked again on resume: it is no answer from the model. The run
+prints a warning with the number of such records.
 
 Rerunning about 30 pairs 3 times per hosted model
 to measure stability is planned, not done.

@@ -198,7 +198,11 @@ def synthetic_labelled_pairs(cfg: Config, n: int) -> tuple[list[Personne], list[
 
 def _is_error_record(rec: dict, retry_invalid: int = 2) -> bool:
     """A stored answer that must be retried on resume: overflow, or no reply at all. A record that
-    already used every attempt of the retry policy (`attempts` > retry_invalid) is final."""
+    already used every attempt of the retry policy (`attempts` > retry_invalid) is final, unless its
+    last attempt failed in the backend (network, HTTP error such as 402 out of credit): that is no
+    answer from the model, so it is always asked again."""
+    if rec.get("backend_error"):
+        return True
     if rec.get("attempts", 0) > retry_invalid:
         return False
     return rec.get("verdict") == "overflow" or (rec.get("verdict") == "invalid" and not rec.get("reply"))
@@ -297,7 +301,7 @@ def stage_verify(cfg: Config, people: list[Personne] | None = None,
                 attempts += 1
                 # secondary seed: attempt n uses base + n - 1, temperature unchanged
                 seed_used = base + attempts - 1 if base is not None else None
-                overflow = False
+                overflow, backend_error = False, None
                 try:
                     reply = backend.complete(system, user, seed=seed_used)
                 except ContextOverflowError as exc:   # no answer: counted apart, in no metric, never retried
@@ -306,7 +310,7 @@ def stage_verify(cfg: Config, people: list[Personne] | None = None,
                 except MissingReplyError:   # a prompt the replay file lacks is a bug, not a reply
                     raise
                 except Exception as exc:  # network / server errors: recorded, not fatal
-                    reply = ""
+                    reply, backend_error = "", f"{type(exc).__name__}: {exc}"
                     log(f"  backend error on {pair.pair_id} k={k}: {exc}")
                 v = parse_response(reply)
                 if overflow:
@@ -333,10 +337,16 @@ def stage_verify(cfg: Config, people: list[Personne] | None = None,
                       "prompt_sha1": sha, "reply": reply,
                       "attempts": attempts, "verdict_attempt1": first_verdict,
                       "seed_used": seed_used}
+            if backend_error:   # the final attempt got no answer; retried on resume (_is_error_record)
+                record["backend_error"] = backend_error
             f.write(json.dumps(record, ensure_ascii=False) + "\n")
             f.flush()   # a killed run leaves only complete lines
             rows.append(record)
     log(f"  responses: {n_reused} reused from a previous run, {len(rows) - n_reused} run")
+    n_failed = sum(bool(r.get("backend_error")) for r in rows)
+    if n_failed:
+        log(f"  WARNING: {n_failed} prompts got no answer from the backend (scored invalid); "
+            "rerun with rq2.resume: true to ask them again")
     df = pd.DataFrame(rows, columns=RECORD_COLUMNS)
     summary = verification_metrics(df)
     summary.to_csv(out / "summary.csv", index=False)

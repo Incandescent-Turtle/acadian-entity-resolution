@@ -319,6 +319,23 @@ def test_resume_retries_old_empty_record_but_not_a_spent_one(tiny_cfg):
     assert (rec["verdict"] != "invalid").all() and (rec["attempts"] == 1).all()
 
 
+class OutOfCredit(FakeBackend):
+    def complete(self, system, user, seed=None):
+        raise RuntimeError("Client error '402 Payment Required'")
+
+
+def test_backend_failure_recorded_and_retried_on_resume(tiny_cfg):
+    from acadian_er.experiments.rq2 import _is_error_record
+    assert _is_error_record({"verdict": "invalid", "reply": "", "attempts": 3, "backend_error": "x"})
+    people, pairs = synthetic_labelled_pairs(tiny_cfg, 4)
+    rec = _recs(_run(tiny_cfg, people, pairs, OutOfCredit()))
+    assert (rec["verdict"] == "invalid").all() and (rec["attempts"] == 3).all()
+    assert rec["backend_error"].str.contains("402").all()
+    rec = _recs(_run(tiny_cfg, people, pairs, resume=True))   # credit back: every prompt asked again
+    assert (rec["verdict"] != "invalid").all() and (rec["attempts"] == 1).all()
+    assert "backend_error" not in rec or rec["backend_error"].isna().all()
+
+
 def test_metrics_retry_columns_and_old_rows():
     from acadian_er.rq2 import verification_metrics
     base = {"k": 0, "gold": "match", "n_cited": 0, "n_faithful": 0}
