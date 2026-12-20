@@ -111,6 +111,9 @@ uv run acadian-er snapshot --config configs/rq1_webtrees.yaml
 
 # 4) optional check (about 1 min): the report goes to results/audit/audit.md
 uv run python scripts/audit_real_data.py --config configs/rq1_webtrees.yaml
+
+# 5) the report's dataset statistics (Table 1 and Dataset text) -> results/dataset_stats.json
+uv run python scripts/dataset_stats.py --config configs/rq1_webtrees.yaml
 ```
 
 - **No MariaDB install, Docker or admin rights are needed.** `genealogie-export-sql` (from
