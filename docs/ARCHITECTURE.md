@@ -58,7 +58,7 @@ objects, so experiments cannot tell which). People are keyed by `(tree_id, perso
 | `experiments/rq2.py` | `stage_candidates`, `stage_retag`, `stage_verify`, synthetic pairs for development |
 | `experiments/rq2_profile.py` | `stage_profile`: which RQ1 matchers retrieve each labelled pair |
 | `labeller/serve.py` | stdlib page that reads the candidate file and writes the labels; hides source, name tag and same-tree flag |
-| `scripts/` | helper scripts: setup check, prompt export for notebooks, exports of pair lists, census, name-search study |
+| `scripts/` | helper scripts: setup check, prompt export for notebooks, exports of pair lists and their conversion back to label files, census, name-search study, dataset statistics |
 | `remote/run_ollama.py` | runs exported prompts in a remote notebook (replay route, [RQ2.md](RQ2.md)) |
 
 ## Outputs

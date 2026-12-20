@@ -83,7 +83,7 @@ counts the spouse as family, and is a rough judgement), and 62 pairs are same-tr
 
 | Model | Where | k | Notes |
 |---|---|---|---|
-| gpt-4.1-mini via OpenRouter | hosted | 0, 1, 2, 3 | 0.40 / 1.60 $ per 1M tokens, JSON mode and seed supported; about $1.30 for k=0..3 over the 190 batch-1 pairs; budget well under $10 |
+| gpt-4.1-mini via OpenRouter | hosted | 0, 1, 2, 3 | 0.40 / 1.60 $ per 1M tokens, JSON mode and seed supported; about $1.30 for k=0..3 over the 190 batch-1 pairs, US$2.96 in total over both batches |
 | Llama-3.1-8B-Instruct, Q4_K_M | local, Ollama | 0, 1, 2 | the run was stopped at 163 replies and is not scored; larger `num_ctx` possible |
 | Llama-3.1-8B-Instruct, Q4_K_M (Ollama library build) | remote GPU notebook, replayed | 0, 1, 2 | cross-check of the local Llama run where they overlap |
 | Jellyfish-8B (data-wrangling Llama-3 fine-tune, CC BY-NC 4.0), Q4_K_M | remote GPU notebook, replayed | 0, 1, 2 | capped at an 8k context; the local config `configs/rq2_ollama_jellyfish.yaml` is the same model served by Ollama |
@@ -467,6 +467,22 @@ uv run --env-file .env acadian-er rq2 --config configs/rq2_openai_compat.yaml   
 # development only: ground-truth synthetic pairs, to test prompts and backends; never report these numbers
 acadian-er rq2-synthetic --config configs/dev_synthetic.yaml
 ```
+
+### Rescoring the reported results from stored replies (no model calls)
+
+The labels are released in `pairs/` without names or notes; the model replies of every reported run
+are not in the repository (they quote real records) and come with the report's data attachment.
+
+```bash
+uv run python scripts/pairs_to_labels.py      # pairs/*.csv -> data/rq2/labelled_pairs.retagged.jsonl, batch2_labelled_pairs.jsonl
+# place the stored replies: data/rq2/remote/pooled_llama_replies.jsonl, data/rq2/remote/jellyfish_replies.jsonl,
+# and the hosted replies as results/rq2_pooled/rq2/responses.jsonl
+acadian-er rq2 --config configs/rq2_pooled_llama_replay.yaml      # Llama rows of the report's RQ2 table
+acadian-er rq2 --config configs/rq2_ollama_jellyfish_replay.yaml  # Jellyfish rows (batch 1 only)
+acadian-er rq2 --config configs/rq2_pooled.yaml                   # hosted rows; resume reuses every stored reply
+```
+With all hosted replies in place, `rq2_pooled.yaml` makes no API call (resume only sends missing
+prompts); without them it would call the hosted model and need an API key.
 
 Which config produced which result is in the "Results" table. "Retagged labels" is
 `data/rq2/labelled_pairs.retagged.jsonl`, with name tags recomputed by `rq2-retag`; the notebook

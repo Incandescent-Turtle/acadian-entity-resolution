@@ -5,7 +5,7 @@ checked against the database by anyone who has it, and by nobody else.
 
     uv run python scripts/export_pair_lists.py
 
-Reads  data/rq2/labelled_pairs.jsonl   (RQ2 hand labels, batch 1; the labeller's initials and notes are dropped)
+Reads  data/rq2/labelled_pairs.retagged.jsonl   (RQ2 hand labels, batch 1, name tags as scored; the labeller's initials and notes are dropped)
        data/rq2/batch2_labelled_pairs.jsonl  (RQ2 hand labels, batch 2; same treatment)
        results/pair_census/pairs_min4.csv  (whole-database census, pairs with at least 4 criteria)
 Writes pairs/rq2_labelled_pairs.csv, pairs/rq2_batch2_labelled_pairs.csv and pairs/census_pairs_min4.csv.
@@ -34,7 +34,7 @@ def labels_table(path: str) -> pd.DataFrame:
 
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--labels", default="data/rq2/labelled_pairs.jsonl")
+    ap.add_argument("--labels", default="data/rq2/labelled_pairs.retagged.jsonl")
     ap.add_argument("--batch2-labels", default="data/rq2/batch2_labelled_pairs.jsonl")
     ap.add_argument("--census", default="results/pair_census/pairs_min4.csv")
     ap.add_argument("--out", default="pairs")
