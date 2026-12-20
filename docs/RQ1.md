@@ -255,25 +255,27 @@ Paired MRR differences, 95% bootstrap CI (* = excludes 0), clone depth 1:
 | R-GCN k1 − k0 | +.013 | +.046* | −.018 | +.048* | +.003 | −.039* | +.007 |
 | R-GCN k2 − k0 | +.097* | +.084* | −.050* | +.077* | +.014 | −.065* | +.019* |
 | R-GCN k2 − k1 | +.084* | +.038* | −.032* | +.029* | +.011 | −.025 | +.013* |
+| R-GCN k3 − k0 | +.117* | +.084* | −.083* | +.082* | +.030 | −.056* | +.022* |
+| R-GCN k2 − k3 | −.020 | −.001 | +.033* | −.005 | −.017 | −.009 | −.003 |
 | old method family − own | +.056* | +.160* | +.028* | +.140* | +.176* | +.115* | +.090* |
 | old method family and variants − family | +.417* | −.024* | −.017* | +.174* | +.304* | +.250* | +.120* |
-| TF-IDF − TF-IDF with family | −.010* | −.109* | +.005 | −.062* | −.166* | −.047* | −.046* |
-| TF-IDF − R-GCN k2 | +.240* | +.020 | +.048* | +.148* | +.265* | +.307* | +.113* |
+| TF-IDF with family − TF-IDF | +.010* | +.109* | −.005 | +.062* | +.166* | +.047* | +.046* |
+| TF-IDF − R-GCN k2 | +.240* | +.020 | +.049* | +.148* | +.265* | +.307* | +.113* |
 
 **No-blocking run** (`rq1_unblocked/`; every clone is ranked against all 140,045 people, no
 name-based candidate list, and a seventh tier `t6_name_removed` blanks the surname and given names).
 MRR, all ten tiers (t0–t6 and m1–m3, 2,000 queries): TF-IDF with variants .894, TF-IDF with family
 and variants .905, sentence transformer with variants .812, R-GCN k=0 .691, k=1 .698, k=2 .711, k=3
 .711. On
-`t6_name_removed` alone: TF-IDF with variants .936, with family and variants 1.000, sentence
-transformer .439, every R-GCN at or below .02. Blocking misses the true duplicate for 204 of the
+`t6_name_removed` alone: TF-IDF .938 (with variants .936), with family 1.000 (also with variants),
+sentence transformer .399 (with variants .439), every R-GCN at or below .02. Blocking misses the true duplicate for 204 of the
 2,000 queries (200 of them in t6, by construction). The R-GCN cannot find a record without a name
 because its features are mostly name keys; the text methods can, because relatives' names and dates
 are in the text.
 
 What the tables say:
 - Family helps the R-GCN on names and dates (k=2 − k=0: +.097 and +.084), but a damaged
-  neighbourhood (t4) makes it worse (−.050; k=3 −.082 against k=0). Two hops beat one on t1, t2.
+  neighbourhood (t4) makes it worse (−.050; k=3 −.083 against k=0). Two hops beat one on t1, t2.
   A third hop adds nothing measurable overall (k=3 .804, k=2 .802; k2 − k3 on all tiers −.003, interval includes 0).
 - Family helps the old method on every tier (+.090 overall, +.160 on dates). Variant-aware name
   comparison fixes its collapse on name noise (t1 .568 to .985) and reaches recall@10 .990
@@ -429,6 +431,8 @@ rerun, on the labelled RQ2 matches and on purified sets):
 - **Clone neighbourhood depth.** See Design; mitigated by the depth-1, 2 and 3 runs.
 - **Candidate generation bounds recall.** One shared list means a blocking miss is everyone's miss;
   reported as candidate recall but it can hide differences.
+  It also leaves out, for every method, a duplicate recorded under a different part of the same
+  given name ("Marie" in one tree, "Louise" in the other); see Possible avenues.
 - **Anchor selection bias.** Anchors are well-documented by construction (score ≥ 4 while the
   median person has 3), so results may not transfer to sparse records, the common case.
 - **The old method is not attribute-only.** `criteria_family` compares spouses', parents' and
@@ -447,3 +451,36 @@ rerun, on the labelled RQ2 matches and on purified sets):
 - **Real data only.** Synthetic results were a pipeline check and are not reported.
 - **Synthetic generator.** Tests and development use `commun.synthetique`; its assumptions are in
   [DATA_MODEL.md](DATA_MODEL.md).
+
+## Possible avenues (not implemented)
+
+Ideas raised on 2026-12-19, after the results were in. They were not built or run; nothing in the
+report or in [Results](#results-clone-depth-1-rerun-2026-12-18) depends on them.
+
+- **Compare relatives role by role, with soft scores.** The R-GCN probably struggles because it
+  averages each person's relatives into one vector: a missing or damaged relative shifts the whole
+  embedding, relatives are never lined up by role (father with father), and a relative absent from one
+  tree looks like disagreement, not like "unknown". This matches where it loses (t4, m3). The existing
+  criteria method avoids these problems but scores names as yes/no. A middle way:
+  - own similarity: TF-IDF on the person's own record, as in `tfidf_own`;
+  - relatives (one link): father with father, mother with mother, spouses and children paired by best
+    match; each relative scored as the mean of the parts available on both sides: name by the graded
+    comparison (1 if identical, variant or subset of given names, else 0) and birth year (1 if within
+    2 years, else 0);
+  - a role missing on either side is skipped, so absence counts as unknown;
+  - score = ½ × own + ½ × mean of the available relative scores, or own alone if no role is shared.
+
+  It would run on the same 1,800 queries and candidate lists with the same paired intervals, against
+  `tfidf_family`, the criteria method with family and variants, and the R-GCN at k=2. Most tiers are
+  at the ceiling already, so only t4, m2 and m3 leave room for a difference. Because the idea came
+  after seeing the results, fix every setting in writing before the first run and do not tune it.
+  Check first whether the library's variant groups cover a dit name standing in for a given name.
+- **Learned embeddings of relatives compared one by one.** The same structure, with each relative
+  embedded separately and compared role by role, instead of TF-IDF and the graded comparison. Our
+  result says the R-GCN did not help; it says nothing about learned models of this kind.
+- **Different parts of the same given name in two trees.** "Marie Louise Comeau" can be recorded as
+  "Marie Comeau" in one tree and "Louise Comeau" in another. The graded comparison already handles one
+  tree having the full name (t1). When each tree has a different part, only the surname is shared, so
+  the relatives would have to decide. The candidate list requires a shared given name, so no method
+  gets a chance on these pairs (see Threats to validity). Testing it needs a new damage (a given name
+  replaced by another of the person's own given names), run without the candidate list.

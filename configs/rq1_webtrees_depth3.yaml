@@ -18,7 +18,7 @@ benchmark:
   min_family: 4
   clone_depth: 3            # k=3 sensitivity: clones carry the full 3-hop neighbourhood (ADR 0013)
   variant_candidates: true  # variant-aware candidate list (library index + FONEM), shared by all methods
-  tiers: [t0_clean, t1_name, t2_dates, t3_parent_names, t4_neighbourhood, t5_one_line, t6_name_removed, m1_mild, m2_moderate, m3_severe]
+  tiers: [t0_clean, t1_name, t2_dates, t3_parent_names, t4_neighbourhood, t5_one_line, t6_name_removed]   # the reported depth run: no combined tiers (they were run at depth 1 only)
 
 train:
   ks: [0, 1, 2, 3]
