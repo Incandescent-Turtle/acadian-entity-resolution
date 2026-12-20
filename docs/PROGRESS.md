@@ -28,14 +28,18 @@ Status and to-do only. Designs and results: [RQ1.md](RQ1.md), [RQ2.md](RQ2.md); 
    matches (m1-m3 use chosen rates); redo
    the name-search study on the labelled matches and on purified name-independent sets (also require a
    matching birth place or spouse birth year).
-6. Optional RQ1 follow-ups: read `failures.md` after the rerun; run the m tiers at depths 2 and 3;
+6. **Not planned: other ways to use the family** (decision 2026-12-19: not implemented; may or may
+   not be mentioned in the report): role-by-role relative comparison with soft scores, and the
+   split given-name case. Written up in [RQ1.md](RQ1.md), "Possible avenues (not implemented)".
+7. Optional RQ1 follow-ups: read `failures.md` after the rerun; run the m tiers at depths 2 and 3;
    harden the ladder further (`MIX_LEVELS` in `benchmark/mix.py`); for the nameless suggestions,
    restrict candidates to other trees and review a sample by hand.
-7. Review the `variant: x = y` notes from labelling and add accepted variants to the library table
+8. Review the `variant: x = y` notes from labelling and add accepted variants to the library table
    (user-approved).
-8. Report: fill the remaining sections.
-9. Optional: hosted stability rerun (a sample of pairs sent again, to measure reply variation).
-10. **Code cleanup, now that the runs are done** (agreed 2026-12-18; audit findings; the remote
+9. Report: all results are in; remaining work (cuts to the page limit, dataset source, fact check) is in
+   `../report/REPORT_LOG.md`, "START HERE", and `../report/REPORT_CUTS.md`.
+10. Optional: hosted stability rerun (a sample of pairs sent again, to measure reply variation).
+11. **Code cleanup, now that the runs are done** (agreed 2026-12-18; audit findings; the remote
     runner's resume, timeout and output-cap problems are fixed):
    - RQ2 resume reuses a reply when the user prompt matches, without checking the system prompt, model
      or temperature; R-GCN checkpoint reuse checks the features config only (not seed, epochs or
@@ -44,7 +48,7 @@ Status and to-do only. Designs and results: [RQ1.md](RQ1.md), [RQ2.md](RQ2.md); 
      pair-order helper, pair selection once, pair metadata built once) and `rq2/sources.py` (pools,
      name tags, quota selection; pair selection must stay identical);
    - one shared JSONL reader.
-11. **Optional, not started: constraint propagation over graph neighbourhoods.** Infer date intervals
+12. **Optional, not started: constraint propagation over graph neighbourhoods.** Infer date intervals
     and place priors for records with a missing date or place, from the person's family neighbours.
     - Date rules: mother 18-45 at a child's birth, parent 15-50 years older than a child, baptism days
       or weeks after birth, marriage between the spouses' births and the first child's birth, death
@@ -60,6 +64,10 @@ Status and to-do only. Designs and results: [RQ1.md](RQ1.md), [RQ2.md](RQ2.md); 
       Milestone 2 and must be justified and reproducible.
     - A learned spatio-temporal model was judged a poor fit (sparse events, no trajectories); rules
       plus priors are the suggested version.
+13. **To read: OmniMatch** ([IJPDS, 2024](https://ijpds.org/article/download/2588/5407/15161)), an
+    LLM-based record linkage tool evaluated on census data. If it covers historical person records,
+    cite it in the report's related work and narrow the claim that no LLM study of genealogical
+    duplicate detection exists.
 
 ## Decisions waiting for the user
 
